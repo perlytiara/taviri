@@ -56,11 +56,9 @@ affiliated with, sponsored or endorsed by Bitwarden, Inc. or the Vaultwarden pro
 
 Following
 [Bitwarden's trademark guidelines](https://github.com/bitwarden/server/blob/main/TRADEMARK_GUIDELINES.md),
-Taviri replaces Bitwarden's name, logos, icons and colours in the browser extension, the Android
-app and the server, and every app has its own ids and data folders. Some texts still name
-Bitwarden where they refer to Bitwarden's own servers, products or copyright. **Not finished:**
-the desktop app has its own name, icon and ids, but the logos inside its window are still
-Bitwarden's; they must be replaced before a desktop build is given to anyone.
+Taviri uses its own app name, icon and colours across the browser extension, macOS app,
+Android app and web vault. Branded builds also replace the in-window logo and sidebar
+artwork. Text about upstream services, products, licences and copyright retains its attribution.
 
 The licences above cover the code, not names or logos (GPL-3.0 section 7(e)): they grant no
 rights in the name "Taviri" or its logo. If you distribute a modified version, give it your own

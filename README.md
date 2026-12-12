@@ -1,5 +1,9 @@
 # Taviri
 
+[![Taviri T key](brand/icon-96.png)](docs/design.md)
+
+[Interface and artwork](docs/design.md) · [Brand kit](brand/)
+
 Taviri is a self-hosted password manager suite: a browser extension, a macOS desktop app and an
 Android app built from the open-source Bitwarden® clients, plus a hardened Raspberry Pi server
 built on [Vaultwarden](https://github.com/dani-garcia/vaultwarden). It keeps Bitwarden's

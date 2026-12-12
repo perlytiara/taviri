@@ -1,0 +1,687 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Taviri <taviri@localhost>
+Date: Sat, 12 Dec 2026 08:29:49 +0100
+Subject: [PATCH] Taviri T key, vault search and selected navigation
+
+Generate launcher layers, splash and notification art from the shared kit. Use a labelled search target with the existing route and visibility condition. Update list spacing, adaptive shapes and selection cues in the bottom bar and navigation rail.
+
+diff --git a/app/src/beta/res/drawable/ic_launcher_foreground.xml b/app/src/beta/res/drawable/ic_launcher_foreground.xml
+index 734f1f900..fb88abebd 100644
+--- a/app/src/beta/res/drawable/ic_launcher_foreground.xml
++++ b/app/src/beta/res/drawable/ic_launcher_foreground.xml
+@@ -11,7 +11,8 @@
+         android:translateX="18"
+         android:translateY="18">
+         <path
+-            android:fillColor="#FFFFFFFF"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:fillType="evenOdd"
++            android:fillColor="#032A23"
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/beta/res/drawable/ic_launcher_monochrome.xml b/app/src/beta/res/drawable/ic_launcher_monochrome.xml
+index 9f03c2508..debc296ca 100644
+--- a/app/src/beta/res/drawable/ic_launcher_monochrome.xml
++++ b/app/src/beta/res/drawable/ic_launcher_monochrome.xml
+@@ -11,7 +11,8 @@
+         android:translateX="18"
+         android:translateY="18">
+         <path
++            android:fillType="evenOdd"
+             android:fillColor="#FF000000"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/ui/platform/components/listitem/BitwardenListItem.kt b/app/src/main/kotlin/com/x8bit/bitwarden/ui/platform/components/listitem/BitwardenListItem.kt
+index 2617c6dec..c2e7dac23 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/ui/platform/components/listitem/BitwardenListItem.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/ui/platform/components/listitem/BitwardenListItem.kt
+@@ -1,10 +1,12 @@
+ package com.x8bit.bitwarden.ui.platform.components.listitem
+ 
++import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.defaultMinSize
++import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.material3.Text
+@@ -94,10 +96,15 @@ fun BitwardenListItem(
+     ) {
+         BitwardenIcon(
+             iconData = startIcon,
+-            tint = BitwardenTheme.colorScheme.icon.primary,
++            tint = BitwardenTheme.colorScheme.icon.secondary,
+             modifier = Modifier
+                 .nullableTestTag(tag = startIconTestTag)
+-                .size(size = 24.dp),
++                .size(size = 36.dp)
++                .background(
++                    color = BitwardenTheme.colorScheme.icon.secondary.copy(alpha = 0.09f),
++                    shape = BitwardenTheme.shapes.favicon,
++                )
++                .padding(6.dp),
+         )
+ 
+         Column(modifier = Modifier.weight(1f)) {
+@@ -106,7 +113,7 @@ fun BitwardenListItem(
+             ) {
+                 Text(
+                     text = label,
+-                    style = BitwardenTheme.typography.bodyLarge,
++                    style = BitwardenTheme.typography.bodyLargeEmphasis,
+                     color = BitwardenTheme.colorScheme.text.primary,
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis,
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/vault/TaviriVaultSearch.kt b/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/vault/TaviriVaultSearch.kt
+new file mode 100644
+index 000000000..73bc2227f
+--- /dev/null
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/vault/TaviriVaultSearch.kt
+@@ -0,0 +1,64 @@
++package com.x8bit.bitwarden.ui.vault.feature.vault
++
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.heightIn
++import androidx.compose.foundation.layout.padding
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.unit.dp
++import com.bitwarden.ui.platform.components.util.rememberVectorPainter
++import com.bitwarden.ui.platform.resource.BitwardenDrawable
++import com.bitwarden.ui.platform.resource.BitwardenString
++import com.bitwarden.ui.platform.theme.BitwardenTheme
++
++/** A single, labelled target for the existing vault search route. No second query state. */
++@Composable
++internal fun TaviriVaultSearch(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    val label = stringResource(id = BitwardenString.search_vault)
++    val colors = BitwardenTheme.colorScheme
++    Surface(
++        modifier = modifier
++            .padding(horizontal = 16.dp, vertical = 6.dp)
++            .fillMaxWidth()
++            .heightIn(min = 48.dp)
++            .testTag(tag = "SearchButton")
++            .semantics { contentDescription = label },
++        shape = BitwardenTheme.shapes.content,
++        color = colors.background.secondary,
++        border = BorderStroke(width = 1.dp, color = colors.stroke.divider),
++        onClick = onClick,
++    ) {
++        Row(
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.spacedBy(12.dp),
++            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
++        ) {
++            Icon(
++                painter = rememberVectorPainter(id = BitwardenDrawable.ic_search),
++                tint = colors.icon.secondary,
++                contentDescription = null,
++            )
++            Text(
++                text = label,
++                style = BitwardenTheme.typography.bodyLarge,
++                color = colors.text.secondary,
++                modifier = Modifier.clearAndSetSemantics { },
++            )
++        }
++    }
++}
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/vault/VaultScreen.kt b/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/vault/VaultScreen.kt
+index 733165dc0..bfece6542 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/vault/VaultScreen.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/vault/VaultScreen.kt
+@@ -33,9 +33,8 @@ import com.bitwarden.ui.platform.base.util.standardHorizontalMargin
+ import com.bitwarden.ui.platform.components.account.BitwardenAccountActionItem
+ import com.bitwarden.ui.platform.components.account.BitwardenAccountSwitcher
+ import com.bitwarden.ui.platform.components.animation.AnimateNullableContentVisibility
+-import com.bitwarden.ui.platform.components.appbar.BitwardenMediumTopAppBar
++import com.bitwarden.ui.platform.components.appbar.BitwardenTopAppBar
+ import com.bitwarden.ui.platform.components.appbar.action.BitwardenOverflowActionItem
+-import com.bitwarden.ui.platform.components.appbar.action.BitwardenSearchActionItem
+ import com.bitwarden.ui.platform.components.appbar.model.OverflowMenuItemData
+ import com.bitwarden.ui.platform.components.appbar.model.TopAppBarDividerStyle
+ import com.bitwarden.ui.platform.components.button.model.BitwardenButtonData
+@@ -226,7 +225,8 @@ private fun VaultScreenScaffold(
+     VaultDialogs(dialogState = state.dialog, vaultHandlers = vaultHandlers)
+     BitwardenScaffold(
+         topBar = {
+-            BitwardenMediumTopAppBar(
++            BitwardenTopAppBar(
++                navigationIcon = null,
+                 title = state.appBarTitle(),
+                 scrollBehavior = scrollBehavior,
+                 dividerStyle = state
+@@ -241,11 +241,6 @@ private fun VaultScreenScaffold(
+                             updateAccountMenuVisibility(!accountMenuVisible)
+                         },
+                     )
+-                    BitwardenSearchActionItem(
+-                        contentDescription = stringResource(id = BitwardenString.search_vault),
+-                        isDisplayed = state.shouldShowSearchIcon,
+-                        onClick = vaultHandlers.searchIconClickAction,
+-                    )
+                     BitwardenOverflowActionItem(
+                         menuItemDataList = persistentListOf(
+                             OverflowMenuItemData(
+@@ -262,6 +257,9 @@ private fun VaultScreenScaffold(
+             )
+         },
+         utilityBar = {
++            if (state.shouldShowSearchIcon) {
++                TaviriVaultSearch(onClick = vaultHandlers.searchIconClickAction)
++            }
+             state.vaultFilterDataWithFilter?.let {
+                 VaultFilter(
+                     selectedVaultFilterType = it.selectedVaultFilterType,
+diff --git a/app/src/main/res/drawable/ic_launcher_foreground.xml b/app/src/main/res/drawable/ic_launcher_foreground.xml
+index 734f1f900..fb88abebd 100644
+--- a/app/src/main/res/drawable/ic_launcher_foreground.xml
++++ b/app/src/main/res/drawable/ic_launcher_foreground.xml
+@@ -11,7 +11,8 @@
+         android:translateX="18"
+         android:translateY="18">
+         <path
+-            android:fillColor="#FFFFFFFF"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:fillType="evenOdd"
++            android:fillColor="#032A23"
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/main/res/drawable/ic_launcher_monochrome.xml b/app/src/main/res/drawable/ic_launcher_monochrome.xml
+index 9f03c2508..debc296ca 100644
+--- a/app/src/main/res/drawable/ic_launcher_monochrome.xml
++++ b/app/src/main/res/drawable/ic_launcher_monochrome.xml
+@@ -11,7 +11,8 @@
+         android:translateX="18"
+         android:translateY="18">
+         <path
++            android:fillType="evenOdd"
+             android:fillColor="#FF000000"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/main/res/values/ic_launcher_background.xml b/app/src/main/res/values/ic_launcher_background.xml
+index 0c3ed4381..31631b39a 100644
+--- a/app/src/main/res/values/ic_launcher_background.xml
++++ b/app/src/main/res/values/ic_launcher_background.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <!-- The brand colour: launcher icon and splash screen (vault/apply_brand.py). -->
+-    <color name="ic_launcher_background">#FF047B62</color>
++    <color name="ic_launcher_background">#2BCFB1</color>
+     <color name="ic_shortcut_background">@android:color/white</color>
+ </resources>
+diff --git a/app/src/release/res/drawable/ic_launcher_foreground.xml b/app/src/release/res/drawable/ic_launcher_foreground.xml
+index 734f1f900..fb88abebd 100644
+--- a/app/src/release/res/drawable/ic_launcher_foreground.xml
++++ b/app/src/release/res/drawable/ic_launcher_foreground.xml
+@@ -11,7 +11,8 @@
+         android:translateX="18"
+         android:translateY="18">
+         <path
+-            android:fillColor="#FFFFFFFF"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:fillType="evenOdd"
++            android:fillColor="#032A23"
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/release/res/drawable/ic_launcher_monochrome.xml b/app/src/release/res/drawable/ic_launcher_monochrome.xml
+index 9f03c2508..debc296ca 100644
+--- a/app/src/release/res/drawable/ic_launcher_monochrome.xml
++++ b/app/src/release/res/drawable/ic_launcher_monochrome.xml
+@@ -11,7 +11,8 @@
+         android:translateX="18"
+         android:translateY="18">
+         <path
++            android:fillType="evenOdd"
+             android:fillColor="#FF000000"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/vault/res/drawable/ic_notification.xml b/app/src/vault/res/drawable/ic_notification.xml
+index e87c91f8d..59fabca76 100644
+--- a/app/src/vault/res/drawable/ic_notification.xml
++++ b/app/src/vault/res/drawable/ic_notification.xml
+@@ -12,7 +12,8 @@
+         android:translateX="-6"
+         android:translateY="-6">
+         <path
++            android:fillType="evenOdd"
+             android:fillColor="#FFFFFFFF"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/vault/res/drawable/logo_bitwarden.xml b/app/src/vault/res/drawable/logo_bitwarden.xml
+index e78067856..3dd97ef39 100644
+--- a/app/src/vault/res/drawable/logo_bitwarden.xml
++++ b/app/src/vault/res/drawable/logo_bitwarden.xml
+@@ -13,8 +13,8 @@
+         <path
+             android:name="logo"
+             android:fillType="evenOdd"
+-            android:fillColor="#FF047B62"
+-            android:pathData="M15 0h34a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0ZM27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:fillColor="#FF006957"
++            android:pathData="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0ZM21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+     <group
+         android:scaleX="0.01004"
+@@ -23,7 +23,7 @@
+         android:translateY="24.48">
+         <path
+             android:name="logo"
+-            android:fillColor="#FF047B62"
++            android:fillColor="#FF006957"
+             android:pathData="M79.1 -1250.9V-1490H1280.7V-1250.9H823.6V0H537.3V-1250.9ZM1805.1 22.4Q1698.7 22.4 1614 -15.6Q1529.3 -53.6 1480.5 -128.3Q1431.8 -203.1 1431.8 -313.5Q1431.8 -407.7 1466.6 -470Q1501.5 -532.2 1561.6 -569.8Q1621.7 -607.5 1697.6 -627Q1773.5 -646.4 1855.5 -654.6Q1952.8 -664.9 2012.9 -673.3Q2073 -681.6 2101.3 -699.8Q2129.5 -717.9 2129.5 -754.8V-759.9Q2129.5 -811.5 2108.2 -847.2Q2086.9 -882.9 2045.7 -901.9Q2004.5 -920.9 1944.1 -920.9Q1883 -920.9 1837.7 -902.2Q1792.4 -883.5 1763.6 -853Q1734.9 -822.5 1721.8 -785.7L1463.8 -833.3Q1494.6 -931.7 1562.7 -997.9Q1630.8 -1064.2 1728.4 -1098.1Q1826.1 -1132 1944 -1132Q2028.4 -1132 2111.1 -1112Q2193.9 -1092 2261.3 -1047.5Q2328.7 -1003 2369 -929.9Q2409.4 -856.8 2409.4 -750V0H2142.8V-154.7H2132.6Q2106.9 -104.9 2062.4 -64.8Q2018 -24.6 1954.1 -1.1Q1890.2 22.4 1805.1 22.4ZM1880.7 -179.3Q1956.4 -179.3 2012.6 -209.3Q2068.7 -239.3 2100 -289.7Q2131.3 -340 2131.3 -400.4V-527.1Q2118.1 -517.2 2089.6 -508.7Q2061.1 -500.3 2025.8 -493.6Q1990.4 -487 1956.3 -482.1Q1922.1 -477.3 1897 -473.9Q1840.1 -466.3 1795.8 -448.2Q1751.4 -430 1726.4 -398.8Q1701.4 -367.6 1701.4 -319.3Q1701.4 -273.5 1724.7 -242.4Q1747.9 -211.2 1788.2 -195.3Q1828.5 -179.3 1880.7 -179.3ZM2991.2 0 2577.3 -1118H2875.5L3071.7 -523.8Q3107 -416.3 3132.6 -306.6Q3158.2 -196.9 3185.4 -82H3120.7Q3147.5 -196.9 3172.9 -306.4Q3198.2 -415.9 3232.5 -523.8L3426.9 -1118H3722.4L3307.6 0ZM3890.3 0V-1118H4170.2V0ZM4030.4 -1270Q3965.4 -1270 3919 -1313.5Q3872.5 -1357.1 3872.5 -1418.1Q3872.5 -1480.3 3919 -1523.4Q3965.4 -1566.4 4030.4 -1566.4Q4095.8 -1566.4 4142.3 -1523.4Q4188.8 -1480.4 4188.8 -1418.1Q4188.8 -1357.1 4142.3 -1313.5Q4095.8 -1270 4030.4 -1270ZM4435.8 0V-1118H4707V-927.1H4719Q4749.6 -1027.4 4823.2 -1080.3Q4896.9 -1133.1 4991.9 -1133.1Q5014.6 -1133.1 5041.5 -1130.8Q5068.3 -1128.4 5087.9 -1124.3V-870.8Q5070 -876.9 5032.8 -881.1Q4995.6 -885.3 4961.9 -885.3Q4891.3 -885.3 4835.3 -855Q4779.2 -824.6 4747.5 -771.1Q4715.7 -717.5 4715.7 -646.9V0ZM5259.5 0V-1118H5539.4V0ZM5399.5 -1270Q5334.6 -1270 5288.1 -1313.5Q5241.7 -1357.1 5241.7 -1418.1Q5241.7 -1480.3 5288.1 -1523.4Q5334.6 -1566.4 5399.5 -1566.4Q5464.9 -1566.4 5511.4 -1523.4Q5557.9 -1480.4 5557.9 -1418.1Q5557.9 -1357.1 5511.4 -1313.5Q5464.9 -1270 5399.5 -1270Z" />
+     </group>
+ </vector>
+diff --git a/app/src/vault/res/drawable/logo_bitwarden_icon.xml b/app/src/vault/res/drawable/logo_bitwarden_icon.xml
+index 94ec798eb..70766710e 100644
+--- a/app/src/vault/res/drawable/logo_bitwarden_icon.xml
++++ b/app/src/vault/res/drawable/logo_bitwarden_icon.xml
+@@ -11,8 +11,9 @@
+         android:translateX="0"
+         android:translateY="0">
+         <path
+-            android:fillColor="#FFFFFFFF"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:fillType="evenOdd"
++            android:fillColor="#032A23"
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+     <group
+         android:scaleX="1"
+@@ -21,7 +22,7 @@
+         android:translateY="0">
+         <path
+             android:fillType="evenOdd"
+-            android:fillColor="#FF047B62"
+-            android:pathData="M15 0h34a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0ZM27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:fillColor="#2BCFB1"
++            android:pathData="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0ZM21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/app/src/vault/res/drawable/logo_shield_icon.xml b/app/src/vault/res/drawable/logo_shield_icon.xml
+index 734f1f900..fb88abebd 100644
+--- a/app/src/vault/res/drawable/logo_shield_icon.xml
++++ b/app/src/vault/res/drawable/logo_shield_icon.xml
+@@ -11,7 +11,8 @@
+         android:translateX="18"
+         android:translateY="18">
+         <path
+-            android:fillColor="#FFFFFFFF"
+-            android:pathData="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z" />
++            android:fillType="evenOdd"
++            android:fillColor="#032A23"
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
+     </group>
+ </vector>
+diff --git a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationBarItem.kt b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationBarItem.kt
+index 58fc0b65f..8a9b78676 100644
+--- a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationBarItem.kt
++++ b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationBarItem.kt
+@@ -15,6 +15,7 @@ import androidx.compose.ui.res.pluralStringResource
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextOverflow
+ import com.bitwarden.ui.platform.base.util.interactiveBorder
+ import com.bitwarden.ui.platform.components.badge.NotificationBadge
+@@ -71,6 +72,7 @@ fun RowScope.BitwardenNavigationBarItem(
+             )
+             Text(
+                 text = label,
++                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                 maxLines = 1,
+                 overflow = TextOverflow.Ellipsis,
+                 modifier = Modifier.semantics {
+diff --git a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationRailItem.kt b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationRailItem.kt
+index 398e40d88..cc300cb02 100644
+--- a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationRailItem.kt
++++ b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/BitwardenNavigationRailItem.kt
+@@ -13,6 +13,7 @@ import androidx.compose.ui.res.pluralStringResource
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextOverflow
+ import com.bitwarden.ui.platform.components.badge.NotificationBadge
+ import com.bitwarden.ui.platform.components.navigation.color.bitwardenNavigationRailItemColors
+@@ -62,7 +63,8 @@ fun ColumnScope.BitwardenNavigationRailItem(
+                 formatArgs = arrayOf(notificationCount),
+             )
+             Text(
+-                text = stringResource(id = labelRes),
++                text = label,
++                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                 maxLines = 1,
+                 overflow = TextOverflow.Ellipsis,
+                 modifier = Modifier.semantics {
+diff --git a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationBarItemColors.kt b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationBarItemColors.kt
+index 7f67373d5..19b3153ab 100644
+--- a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationBarItemColors.kt
++++ b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationBarItemColors.kt
+@@ -2,7 +2,6 @@ package com.bitwarden.ui.platform.components.navigation.color
+ 
+ import androidx.compose.material3.NavigationBarItemColors
+ import androidx.compose.runtime.Composable
+-import androidx.compose.ui.graphics.Color
+ import com.bitwarden.ui.platform.theme.BitwardenTheme
+ 
+ /**
+@@ -16,5 +15,5 @@ fun bitwardenNavigationBarItemColors(): NavigationBarItemColors = NavigationBarI
+     selectedTextColor = BitwardenTheme.colorScheme.icon.secondary,
+     unselectedTextColor = BitwardenTheme.colorScheme.icon.primary,
+     disabledTextColor = BitwardenTheme.colorScheme.outlineButton.foregroundDisabled,
+-    selectedIndicatorColor = Color.Transparent,
++    selectedIndicatorColor = BitwardenTheme.colorScheme.icon.secondary.copy(alpha = 0.12f),
+ )
+diff --git a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationRailItemColors.kt b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationRailItemColors.kt
+index 27527fe2f..b237bb82f 100644
+--- a/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationRailItemColors.kt
++++ b/ui/src/main/kotlin/com/bitwarden/ui/platform/components/navigation/color/BitwardenNavigationRailItemColors.kt
+@@ -2,7 +2,6 @@ package com.bitwarden.ui.platform.components.navigation.color
+ 
+ import androidx.compose.material3.NavigationRailItemColors
+ import androidx.compose.runtime.Composable
+-import androidx.compose.ui.graphics.Color
+ import com.bitwarden.ui.platform.theme.BitwardenTheme
+ 
+ /**
+@@ -16,5 +15,5 @@ fun bitwardenNavigationRailItemColors(): NavigationRailItemColors = NavigationRa
+     selectedTextColor = BitwardenTheme.colorScheme.icon.secondary,
+     unselectedTextColor = BitwardenTheme.colorScheme.icon.primary,
+     disabledTextColor = BitwardenTheme.colorScheme.outlineButton.foregroundDisabled,
+-    selectedIndicatorColor = Color.Transparent,
++    selectedIndicatorColor = BitwardenTheme.colorScheme.icon.secondary.copy(alpha = 0.12f),
+ )
+diff --git a/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/color/ColorScheme.kt b/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/color/ColorScheme.kt
+index d76fb43e0..6cd7fa65b 100644
+--- a/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/color/ColorScheme.kt
++++ b/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/color/ColorScheme.kt
+@@ -322,26 +322,26 @@ private data object PrimitiveColors {
+     val gray200: Color = Color(color = 0xFFF4F6F5)
+     val gray300: Color = Color(color = 0xFFE6EAE9)
+     val gray400: Color = Color(color = 0xFFD3DAD8)
+-    val gray500: Color = Color(color = 0xFF96A7A1)
+-    val gray600: Color = Color(color = 0xFF7F948D)
+-    val gray700: Color = Color(color = 0xFF59746B)
+-    val gray800: Color = Color(color = 0xFF79827F)
+-    val gray900: Color = Color(color = 0xFF66746F)
+-    val gray1000: Color = Color(color = 0xFF323B37)
++    val gray500: Color = Color(color = 0xFF96A7A2)
++    val gray600: Color = Color(color = 0xFF7E948E)
++    val gray700: Color = Color(color = 0xFF58746C)
++    val gray800: Color = Color(color = 0xFF788280)
++    val gray900: Color = Color(color = 0xFF657470)
++    val gray1000: Color = Color(color = 0xFF313B37)
+     val gray1100: Color = Color(color = 0xFF202926)
+-    val gray1200: Color = Color(color = 0xFF131C19)
+-    val gray1300: Color = Color(color = 0xFF1B221F)
++    val gray1200: Color = Color(color = 0xFF121C19)
++    val gray1300: Color = Color(color = 0xFF1B2220)
+     val gray1400: Color = Color(color = 0xFF000000)
+ 
+-    val blue050: Color = Color(color = 0xFFEDF8F2)
+-    val blue100: Color = Color(color = 0xFFD4EAE2)
+-    val blue150: Color = Color(color = 0xFFB5E5CE)
+-    val blue200: Color = Color(color = 0xFF94D1BD)
+-    val blue300: Color = Color(color = 0xFF43B899)
+-    val blue400: Color = Color(color = 0xFF31C491)
+-    val blue500: Color = Color(color = 0xFF047B62)
+-    val blue600: Color = Color(color = 0xFF035B4B)
+-    val blue700: Color = Color(color = 0xFF002920)
++    val blue050: Color = Color(color = 0xFFECF8F3)
++    val blue100: Color = Color(color = 0xFFD4EAE3)
++    val blue150: Color = Color(color = 0xFFB3E5D1)
++    val blue200: Color = Color(color = 0xFF93D1C0)
++    val blue300: Color = Color(color = 0xFF3DB89E)
++    val blue400: Color = Color(color = 0xFF21C497)
++    val blue500: Color = Color(color = 0xFF087A66)
++    val blue600: Color = Color(color = 0xFF025B4E)
++    val blue700: Color = Color(color = 0xFF012822)
+ 
+     val teal400: Color = Color(color = 0xFFEBBD54)
+ 
+diff --git a/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/shape/Shapes.kt b/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/shape/Shapes.kt
+index a7b497d7a..bc630dd81 100644
+--- a/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/shape/Shapes.kt
++++ b/ui/src/main/kotlin/com/bitwarden/ui/platform/theme/shape/Shapes.kt
+@@ -12,20 +12,20 @@ val bitwardenShapes: BitwardenShapes = BitwardenShapes(
+     actionCard = RoundedCornerShape(size = 12.dp),
+     badge = RoundedCornerShape(size = 12.dp),
+     bottomSheet = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+-    button = CircleShape,
++    button = RoundedCornerShape(size = 12.dp),
+     coachmark = RoundedCornerShape(size = 8.dp),
+-    content = RoundedCornerShape(size = 8.dp),
+-    contentBottom = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp),
++    content = RoundedCornerShape(size = 16.dp),
++    contentBottom = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+     contentMiddle = RectangleShape,
+-    contentTop = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
++    contentTop = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+     dialog = RoundedCornerShape(size = 28.dp),
+-    fab = CircleShape,
++    fab = RoundedCornerShape(size = 18.dp),
+     fabItem = RoundedCornerShape(size = 12.dp),
+     infoCallout = RoundedCornerShape(size = 8.dp),
+-    menu = RoundedCornerShape(size = 4.dp),
++    menu = RoundedCornerShape(size = 16.dp),
+     progressIndicator = CircleShape,
+     row = RectangleShape,
+     segmentedControl = CircleShape,
+     snackbar = RoundedCornerShape(size = 8.dp),
+-    favicon = CircleShape,
++    favicon = RoundedCornerShape(size = 8.dp),
+ )
+diff --git a/ui/src/main/res/drawable/ic_vault.xml b/ui/src/main/res/drawable/ic_vault.xml
+index 96732e881..212742d47 100644
+--- a/ui/src/main/res/drawable/ic_vault.xml
++++ b/ui/src/main/res/drawable/ic_vault.xml
+@@ -1,14 +1,10 @@
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
+     android:width="24dp"
+     android:height="24dp"
+-    android:viewportHeight="24"
+-    android:viewportWidth="24">
+-    <path
+-        android:fillColor="#5A6D91"
+-        android:fillType="evenOdd"
+-        android:pathData="M21,3C22.105,3 23,3.9 23,5.01V18.077L22.989,18.282C22.894,19.228 22.146,19.98 21.204,20.076L21,20.087H19.107V20.995C19.107,21.55 18.66,22 18.107,22C17.555,22 17.108,21.55 17.107,20.995V20.087H6.889V20.995C6.889,21.55 6.441,22 5.889,22C5.337,22 4.889,21.55 4.889,20.995V20.087H3L2.796,20.076C1.788,19.973 1,19.117 1,18.077V5.01C1,3.9 1.896,3 3,3H21ZM3,18.077H21V16.066H19.787C19.235,16.066 18.787,15.616 18.787,15.061C18.787,14.506 19.235,14.056 19.787,14.056H21V9.533H19.787C19.235,9.533 18.787,9.083 18.787,8.528C18.787,7.973 19.235,7.523 19.787,7.523H21V5.01H3V18.077Z" />
+-    <path
+-        android:fillColor="#5A6D91"
+-        android:fillType="evenOdd"
+-        android:pathData="M9,7.02C9.55,7.02 9.999,7.474 9.999,8.03V8.747C10.328,8.868 10.629,9.039 10.898,9.261L11.497,8.908C11.976,8.636 12.586,8.797 12.865,9.282C13.135,9.766 12.975,10.382 12.496,10.665L11.916,11.008C11.946,11.18 11.967,11.362 11.967,11.544C11.967,11.725 11.946,11.907 11.916,12.078L12.496,12.421C12.975,12.704 13.145,13.32 12.865,13.804C12.676,14.127 12.346,14.309 11.996,14.309C11.827,14.309 11.657,14.269 11.497,14.178L10.898,13.825C10.629,14.047 10.328,14.219 9.999,14.34V15.057C9.999,15.612 9.55,16.066 9,16.066C8.451,16.066 8.002,15.612 8.002,15.057V14.32C7.692,14.199 7.403,14.016 7.153,13.804L6.504,14.178C6.344,14.269 6.174,14.309 6.004,14.309C5.655,14.309 5.325,14.127 5.135,13.804C4.866,13.32 5.026,12.704 5.505,12.421L6.154,12.038C6.124,11.876 6.105,11.715 6.105,11.544C6.105,11.372 6.124,11.21 6.154,11.049L5.505,10.665C5.026,10.382 4.856,9.766 5.135,9.282C5.415,8.797 6.024,8.626 6.504,8.908L7.153,9.282C7.403,9.07 7.682,8.888 8.002,8.767V8.03C8.002,7.475 8.451,7.02 9,7.02ZM9.031,10.203C8.304,10.203 7.706,10.809 7.706,11.544C7.706,12.278 8.304,12.883 9.031,12.883C9.757,12.883 10.355,12.278 10.355,11.544C10.355,10.809 9.757,10.203 9.031,10.203Z" />
++    android:viewportHeight="48"
++    android:viewportWidth="48">
++    <group android:translateX="-8" android:translateY="-8">
++        <path android:fillColor="#032A23" android:fillType="evenOdd"
++            android:pathData="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z" />
++    </group>
+ </vector>
+diff --git a/vault/README.md b/vault/README.md
+index 8e87cc8c0..96595faf6 100644
+--- a/vault/README.md
++++ b/vault/README.md
+@@ -44,8 +44,8 @@ Edit `vault/brand.properties`, then run `vault/build.sh --install`.
+ 
+ The name is final: **Taviri** (Tahitian for "key"), package id `io.github.perlytiara.taviri`.
+ The icon, logo and colour come from the **brand kit** shared with the web vault
+-(`brand/` in the Taviri repository, exported from the server folder). Its artwork, a keyhole, is a
+-placeholder until the owner approves or replaces it.
++(`brand/` in the Taviri repository, exported from the server folder). The ink T key sits on a mint tile.
++The full-width search button opens the existing vault search screen.
+ 
+ The folder `vault/`, the repo name and the `Vault fork:` markers keep the project's working name;
+ only what the phone shows carries the brand.
+@@ -57,10 +57,11 @@ only what the phone shows carries the brand.
+ 
+ | From the kit | Becomes |
+ |---|---|
+-| `glyph.svg` (keyhole alone) | launcher icon front layer, themed-icon layer, start-up logo, status bar icon |
++| `glyph.svg` (T key alone) | launcher icon front layer, themed-icon layer, start-up logo, status bar icon |
+ | `mark.svg` + `glyph.svg` | the small colour logo in autofill pop-ups |
+ | `logo.svg` (mark + wordmark) | the logo on the login screen, coloured by the light or dark theme |
+-| `brand.json` → `colour` | launcher icon background, and the hue of the whole palette when `hue` is empty |
++| `brand.json` → `signal` and `ink` | launcher background and foreground |
++| `brand.json` → `colour` | palette hue when `hue` is empty, plus a fallback for older kits |
+ 
+ When the kit changes (new artwork, new colour), `vault/build.sh --install` picks it up; nothing
+ else to edit. `vault/tools/preview.py` draws `vault/preview/brand.png` to look at the result
+diff --git a/vault/apply_brand.py b/vault/apply_brand.py
+index 0a7732fcc..3ad3047c2 100644
+--- a/vault/apply_brand.py
++++ b/vault/apply_brand.py
+@@ -337,13 +337,16 @@ def write_kit_artwork(kit, palette, icon_background):
+     glyph, glyph_size, _ = svg_shapes(KIT_DIR / "glyph.svg")
+     # The kit's square canvas is the visible part of an adaptive icon: the centre 72 of 108.
+     launcher = (18.0, 18.0, 72.0 / glyph_size)
+-    foreground = vector(108, 108, 108, 108, _placed(glyph, launcher, "#FFFFFFFF"))
++    # Taviri: keep the launcher's signal colour separate from the darker link colour.
++    signal = kit.get("signal")
++    ink = kit["ink"] if signal else "#FFFFFF"
++    foreground = vector(108, 108, 108, 108, _placed(glyph, launcher, ink))
+     monochrome = vector(108, 108, 108, 108, _placed(glyph, launcher, "#FF000000"))
+     for build_type in ("main", "release", "beta"):
+         drawable = REPO / f"app/src/{build_type}/res/drawable"
+         write(drawable / "ic_launcher_foreground.xml", foreground)
+         write(drawable / "ic_launcher_monochrome.xml", monochrome)
+-    write_launcher_background(brand)
++    write_launcher_background(signal or brand)
+ 
+     overlay = OVERLAY_RES / "drawable"
+     write(overlay / "logo_shield_icon.xml", foreground)
+@@ -351,12 +354,12 @@ def write_kit_artwork(kit, palette, icon_background):
+     write(overlay / "ic_notification.xml", vector(
+         24, 24, 24, 24, _placed(glyph, (-6.0, -6.0, 36.0 / glyph_size), "#FFFFFFFF"),
+         tint="#FFFFFF"))
+-    # Autofill pop-ups: the colour icon, which is the mark with the glyph showing in white.
++    # Small colour tile. Keep the two paths separate so the cut-out remains crisp.
+     mark, mark_w, mark_h = svg_shapes(KIT_DIR / "mark.svg")
+     write(overlay / "logo_bitwarden_icon.xml", vector(
+         1024, 1024, mark_w, mark_h,
+-        _placed(glyph, (0.0, 0.0, mark_w / glyph_size), "#FFFFFFFF") +
+-        _placed(mark, (0.0, 0.0, 1.0), brand)))
++        _placed(glyph, (0.0, 0.0, mark_w / glyph_size), ink) +
++        _placed(mark, (0.0, 0.0, 1.0), signal or brand)))
+     # Login screen: mark + wordmark on Bitwarden's 218 x 34 canvas, coloured by the theme.
+     logo, logo_w, logo_h = svg_shapes(KIT_DIR / "logo.svg")
+     canvas_w, canvas_h = 218.0, 34.0
+diff --git a/vault/brand/kit/README.md b/vault/brand/kit/README.md
+index 1ad5d7d15..aefbec167 100644
+--- a/vault/brand/kit/README.md
++++ b/vault/brand/kit/README.md
+@@ -1,20 +1,13 @@
+-# Taviri brand kit
++# Taviri artwork
+ 
+-Generated by `server/tools/export-brand-kit.sh`. Do not edit here: change the
+-sources in `server/stack/image/` (`brand.env`, `icon.svg`, `mark.svg`, `glyph.svg`),
+-deploy, and export again.
++A key forms the initial T. The bow is the crossbar and the two teeth face right. The app tile uses mint `#2BCFB1` and ink `#032A23`. On white, the stronger green `#006957` carries text and interactive controls. Use the mint as a fill with dark ink, or on a dark background.
+ 
+-**The artwork is a placeholder** drawn for the server (a keyhole: Taviri is Tahitian for
+-"key"). It stays until the owner approves it or supplies a real one.
++| Asset | Purpose |
++| --- | --- |
++| `icon.svg`, `icon-*.png` | Full-colour tile for app launchers, browser toolbar and favicons |
++| `glyph.svg` | Unframed monochrome key for tray, notification and themed icons |
++| `mark.svg` | Tile with the key knocked out for monochrome use |
++| `logo.svg`, `logo-white.svg`, `logo.png` | Complete logo on light or dark surfaces |
++| `wordmark.svg` | Inter lettering preserved as outlines |
+ 
+-| File | What | Use |
+-| --- | --- | --- |
+-| `brand.json` | name, tagline, colour (#RRGGBB), ink colour | read this for values |
+-| `icon.svg`, `icon-48.png` … `icon-1024.png` | colour app icon: white keyhole on a rounded square in the brand colour | app icons, favicons |
+-| `glyph.svg` | the keyhole alone, one colour, 64 x 64 | adaptive-icon foreground, themed icons, status bar |
+-| `mark.svg` | rounded square with the keyhole cut out, one colour | one-colour logos (toolbars, sidebars) |
+-| `wordmark.svg` | the name as outlines (Inter, weight 650), no font needed | next to the mark |
+-| `logo.svg`, `logo-white.svg`, `logo.png` | mark + wordmark, for light and dark backgrounds | headers, store listings |
+-
+-The web vault turns the stock blue into the brand colour by rotating every blue to the brand hue
+-and keeping its lightness (OKLCH), the same way the Android app does (`hue=172`).
++The source paths are in `server/stack/image/`. Keep their 64-unit view box, including the negative space in the key. Test the glyph at 16 pixels and inside a circular launcher mask. Preserve the gray logged-out state and the badge on locked browser icons.
+diff --git a/vault/brand/kit/brand.json b/vault/brand/kit/brand.json
+index 37edbf072..9057d79ab 100644
+--- a/vault/brand/kit/brand.json
++++ b/vault/brand/kit/brand.json
+@@ -1,9 +1,10 @@
+ {
+   "name": "Taviri",
+   "tagline": "Private password vault",
+-  "colour": "#047B62",
+-  "ink": "#17202A",
++  "colour": "#006957",
++  "ink": "#032A23",
++  "signal": "#2BCFB1",
+   "wordmark_font": "Inter, weight 650, converted to outlines",
+-  "status": "placeholder artwork until the owner approves or replaces it",
++  "status": "Taviri T key, mint tile and ink glyph",
+   "source": "server/stack/image (brand.env, icon.svg, mark.svg, glyph.svg)"
+ }
+diff --git a/vault/brand/kit/glyph.svg b/vault/brand/kit/glyph.svg
+index 3725800f0..67921facc 100644
+--- a/vault/brand/kit/glyph.svg
++++ b/vault/brand/kit/glyph.svg
+@@ -1,4 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+-  <!-- The keyhole alone, one colour, for places that draw their own background (phone icons, status bars). -->
+-  <path d="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"/>
+-</svg>
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Taviri</title><path fill-rule="evenodd" clip-rule="evenodd" d="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></svg>
+diff --git a/vault/brand/kit/icon.svg b/vault/brand/kit/icon.svg
+index 3746fa089..9fa01e5cf 100644
+--- a/vault/brand/kit/icon.svg
++++ b/vault/brand/kit/icon.svg
+@@ -1,5 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+-  <!-- Colour app icon. Square, any drawing; #047B62 is filled in from brand.env. -->
+-  <rect width="64" height="64" rx="15" fill="#047B62"/>
+-  <path fill="#fff" d="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"/>
+-</svg>
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Taviri</title><path fill="#2BCFB1" fill-rule="evenodd" clip-rule="evenodd" d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0Z"/><path fill="#032A23" fill-rule="evenodd" clip-rule="evenodd" d="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></svg>
+diff --git a/vault/brand/kit/logo.svg b/vault/brand/kit/logo.svg
+index 2bf8cccb3..617bd3fc1 100644
+--- a/vault/brand/kit/logo.svg
++++ b/vault/brand/kit/logo.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 60"><title>Taviri</title><g transform="translate(0 6.00) scale(0.7500)"><path fill="#047B62" fill-rule="evenodd" clip-rule="evenodd" d="M15 0h34a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0ZM27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"/></g><path fill="#17202A" transform="translate(61.20 43.20) scale(0.01772)" d="M79.1 -1250.9V-1490H1280.7V-1250.9H823.6V0H537.3V-1250.9ZM1805.1 22.4Q1698.7 22.4 1614 -15.6Q1529.3 -53.6 1480.5 -128.3Q1431.8 -203.1 1431.8 -313.5Q1431.8 -407.7 1466.6 -470Q1501.5 -532.2 1561.6 -569.8Q1621.7 -607.5 1697.6 -627Q1773.5 -646.4 1855.5 -654.6Q1952.8 -664.9 2012.9 -673.3Q2073 -681.6 2101.3 -699.8Q2129.5 -717.9 2129.5 -754.8V-759.9Q2129.5 -811.5 2108.2 -847.2Q2086.9 -882.9 2045.7 -901.9Q2004.5 -920.9 1944.1 -920.9Q1883 -920.9 1837.7 -902.2Q1792.4 -883.5 1763.6 -853Q1734.9 -822.5 1721.8 -785.7L1463.8 -833.3Q1494.6 -931.7 1562.7 -997.9Q1630.8 -1064.2 1728.4 -1098.1Q1826.1 -1132 1944 -1132Q2028.4 -1132 2111.1 -1112Q2193.9 -1092 2261.3 -1047.5Q2328.7 -1003 2369 -929.9Q2409.4 -856.8 2409.4 -750V0H2142.8V-154.7H2132.6Q2106.9 -104.9 2062.4 -64.8Q2018 -24.6 1954.1 -1.1Q1890.2 22.4 1805.1 22.4ZM1880.7 -179.3Q1956.4 -179.3 2012.6 -209.3Q2068.7 -239.3 2100 -289.7Q2131.3 -340 2131.3 -400.4V-527.1Q2118.1 -517.2 2089.6 -508.7Q2061.1 -500.3 2025.8 -493.6Q1990.4 -487 1956.3 -482.1Q1922.1 -477.3 1897 -473.9Q1840.1 -466.3 1795.8 -448.2Q1751.4 -430 1726.4 -398.8Q1701.4 -367.6 1701.4 -319.3Q1701.4 -273.5 1724.7 -242.4Q1747.9 -211.2 1788.2 -195.3Q1828.5 -179.3 1880.7 -179.3ZM2991.2 0 2577.3 -1118H2875.5L3071.7 -523.8Q3107 -416.3 3132.6 -306.6Q3158.2 -196.9 3185.4 -82H3120.7Q3147.5 -196.9 3172.9 -306.4Q3198.2 -415.9 3232.5 -523.8L3426.9 -1118H3722.4L3307.6 0ZM3890.3 0V-1118H4170.2V0ZM4030.4 -1270Q3965.4 -1270 3919 -1313.5Q3872.5 -1357.1 3872.5 -1418.1Q3872.5 -1480.3 3919 -1523.4Q3965.4 -1566.4 4030.4 -1566.4Q4095.8 -1566.4 4142.3 -1523.4Q4188.8 -1480.4 4188.8 -1418.1Q4188.8 -1357.1 4142.3 -1313.5Q4095.8 -1270 4030.4 -1270ZM4435.8 0V-1118H4707V-927.1H4719Q4749.6 -1027.4 4823.2 -1080.3Q4896.9 -1133.1 4991.9 -1133.1Q5014.6 -1133.1 5041.5 -1130.8Q5068.3 -1128.4 5087.9 -1124.3V-870.8Q5070 -876.9 5032.8 -881.1Q4995.6 -885.3 4961.9 -885.3Q4891.3 -885.3 4835.3 -855Q4779.2 -824.6 4747.5 -771.1Q4715.7 -717.5 4715.7 -646.9V0ZM5259.5 0V-1118H5539.4V0ZM5399.5 -1270Q5334.6 -1270 5288.1 -1313.5Q5241.7 -1357.1 5241.7 -1418.1Q5241.7 -1480.3 5288.1 -1523.4Q5334.6 -1566.4 5399.5 -1566.4Q5464.9 -1566.4 5511.4 -1523.4Q5557.9 -1480.4 5557.9 -1418.1Q5557.9 -1357.1 5511.4 -1313.5Q5464.9 -1270 5399.5 -1270Z"/></svg>
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 60"><title>Taviri</title><g transform="translate(0 6.00) scale(0.7500)"><path fill="#006957" fill-rule="evenodd" clip-rule="evenodd" d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0ZM21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></g><path fill="#032A23" transform="translate(61.20 43.20) scale(0.01772)" d="M79.1 -1250.9V-1490H1280.7V-1250.9H823.6V0H537.3V-1250.9ZM1805.1 22.4Q1698.7 22.4 1614 -15.6Q1529.3 -53.6 1480.5 -128.3Q1431.8 -203.1 1431.8 -313.5Q1431.8 -407.7 1466.6 -470Q1501.5 -532.2 1561.6 -569.8Q1621.7 -607.5 1697.6 -627Q1773.5 -646.4 1855.5 -654.6Q1952.8 -664.9 2012.9 -673.3Q2073 -681.6 2101.3 -699.8Q2129.5 -717.9 2129.5 -754.8V-759.9Q2129.5 -811.5 2108.2 -847.2Q2086.9 -882.9 2045.7 -901.9Q2004.5 -920.9 1944.1 -920.9Q1883 -920.9 1837.7 -902.2Q1792.4 -883.5 1763.6 -853Q1734.9 -822.5 1721.8 -785.7L1463.8 -833.3Q1494.6 -931.7 1562.7 -997.9Q1630.8 -1064.2 1728.4 -1098.1Q1826.1 -1132 1944 -1132Q2028.4 -1132 2111.1 -1112Q2193.9 -1092 2261.3 -1047.5Q2328.7 -1003 2369 -929.9Q2409.4 -856.8 2409.4 -750V0H2142.8V-154.7H2132.6Q2106.9 -104.9 2062.4 -64.8Q2018 -24.6 1954.1 -1.1Q1890.2 22.4 1805.1 22.4ZM1880.7 -179.3Q1956.4 -179.3 2012.6 -209.3Q2068.7 -239.3 2100 -289.7Q2131.3 -340 2131.3 -400.4V-527.1Q2118.1 -517.2 2089.6 -508.7Q2061.1 -500.3 2025.8 -493.6Q1990.4 -487 1956.3 -482.1Q1922.1 -477.3 1897 -473.9Q1840.1 -466.3 1795.8 -448.2Q1751.4 -430 1726.4 -398.8Q1701.4 -367.6 1701.4 -319.3Q1701.4 -273.5 1724.7 -242.4Q1747.9 -211.2 1788.2 -195.3Q1828.5 -179.3 1880.7 -179.3ZM2991.2 0 2577.3 -1118H2875.5L3071.7 -523.8Q3107 -416.3 3132.6 -306.6Q3158.2 -196.9 3185.4 -82H3120.7Q3147.5 -196.9 3172.9 -306.4Q3198.2 -415.9 3232.5 -523.8L3426.9 -1118H3722.4L3307.6 0ZM3890.3 0V-1118H4170.2V0ZM4030.4 -1270Q3965.4 -1270 3919 -1313.5Q3872.5 -1357.1 3872.5 -1418.1Q3872.5 -1480.3 3919 -1523.4Q3965.4 -1566.4 4030.4 -1566.4Q4095.8 -1566.4 4142.3 -1523.4Q4188.8 -1480.4 4188.8 -1418.1Q4188.8 -1357.1 4142.3 -1313.5Q4095.8 -1270 4030.4 -1270ZM4435.8 0V-1118H4707V-927.1H4719Q4749.6 -1027.4 4823.2 -1080.3Q4896.9 -1133.1 4991.9 -1133.1Q5014.6 -1133.1 5041.5 -1130.8Q5068.3 -1128.4 5087.9 -1124.3V-870.8Q5070 -876.9 5032.8 -881.1Q4995.6 -885.3 4961.9 -885.3Q4891.3 -885.3 4835.3 -855Q4779.2 -824.6 4747.5 -771.1Q4715.7 -717.5 4715.7 -646.9V0ZM5259.5 0V-1118H5539.4V0ZM5399.5 -1270Q5334.6 -1270 5288.1 -1313.5Q5241.7 -1357.1 5241.7 -1418.1Q5241.7 -1480.3 5288.1 -1523.4Q5334.6 -1566.4 5399.5 -1566.4Q5464.9 -1566.4 5511.4 -1523.4Q5557.9 -1480.4 5557.9 -1418.1Q5557.9 -1357.1 5511.4 -1313.5Q5464.9 -1270 5399.5 -1270Z"/></svg>
+diff --git a/vault/brand/kit/mark.svg b/vault/brand/kit/mark.svg
+index 45b1900a5..2ab256463 100644
+--- a/vault/brand/kit/mark.svg
++++ b/vault/brand/kit/mark.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Taviri</title><path fill="#000" fill-rule="evenodd" clip-rule="evenodd" d="M15 0h34a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0ZM27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"/></svg>
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Taviri</title><path fill="#000" fill-rule="evenodd" clip-rule="evenodd" d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0ZM21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></svg>

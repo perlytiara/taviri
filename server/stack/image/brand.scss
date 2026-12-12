@@ -1,6 +1,220 @@
-/* Extra styling for the web vault, on top of the stock one. */
+/* Taviri. No external fonts or images. Keep the upstream icon font for system actions. */
+.bwi-shield:before { content: "\f136" !important; }
+/* Taviri. Both generations of the vault use these roles. Status colours are kept separate. */
+:root:root,
+.theme_light.theme_light,
+.theme_dark.theme_dark {
+  --color-brand-050: #ebfaf6;
+  --color-brand-100: #d3f6eb;
+  --color-brand-200: #a7eedc;
+  --color-brand-300: #74e6cc;
+  --color-brand-400: #48d8b8;
+  --color-brand-500: #24b99c;
+  --color-brand-600: #00816c;
+  --color-brand-700: #006957;
+  --color-brand-700-rgb: 0, 105, 87;
+  --color-brand-800: #075646;
+  --color-brand-900: #094037;
+  --color-brand-950: #082f2a;
+  --color-brand-950-rgb: 8, 47, 42;
+  --color-gray-050: #f5f8f7;
+  --color-gray-100: #eef3f1;
+  --color-gray-200: #dde6e3;
+  --color-gray-300: #c4d2ce;
+  --color-gray-400: #9eafab;
+  --color-gray-500: #617671;
+  --color-gray-600: #445a56;
+  --color-gray-700: #304642;
+  --color-gray-800: #203532;
+  --color-gray-900: #162a28;
+  --color-gray-950: #0e201f;
+  --color-nav-bg-primary: #092e2a;
+  --color-nav-bg-primary-strong: #184d43;
+  --color-nav-bg-primary-hover: #123f38;
+  --color-nav-bg-primary-hover-strong: #225d50;
+  --color-nav-bg-brand: #092e2a;
+  --color-nav-bg-brand-soft: #184d43;
+  --color-nav-bg-brand-hover: #123f38;
+  --color-nav-fg-body: #f1fcf8;
+  --color-nav-fg-heading: #a2c9c0;
+  --color-nav-border-primary: #2a534c;
+  --color-nav-border-focus: #79f2d5;
+  --color-marketing-logo: 0 105 87;
+  --color-bw-blue: 0 105 87;
+  --color-illustration-outline: 3 42 35;
+  --color-illustration-bg-primary: 211 246 235;
+  --color-illustration-bg-secondary: 116 230 204;
+  --color-illustration-logo: 0 105 87;
+  --tv-mint: #2bcfb1;
+  --tv-nav: #092e2a;
+  --tv-line: #dbe5e1;
+  --tv-accent: #006957;
+  --tv-ink: #122e2a;
+  --tv-muted: #526761;
+  --tv-subtle: #f4f8f6;
+  --tv-selected: #d5f7ed;
+  --tv-surface: #fff;
+  --color-background: 255 255 255;
+  --color-background-alt: 244 248 246;
+  --color-primary-100: 211 246 235;
+  --color-primary-300: 68 180 157;
+  --color-primary-600: 0 105 87;
+  --color-primary-700: 7 86 70;
+  --color-text-main: 18 46 42;
+  --color-text-muted: 82 103 97;
+  --color-hover-default: rgba(0, 105, 87, 0.07);
+}
+.theme_dark.theme_dark {
+  --tv-line: #304642;
+  --tv-accent: #64e1c4;
+  --tv-ink: #eefbf6;
+  --tv-muted: #aec4bf;
+  --tv-subtle: #203532;
+  --tv-selected: #104a40;
+  --tv-surface: #122523;
+  --color-background: 18 37 35;
+  --color-background-alt: 13 29 27;
+  --color-primary-100: 8 47 42;
+  --color-primary-300: 12 86 73;
+  --color-primary-600: 100 225 196;
+  --color-primary-700: 167 238 220;
+  --color-text-main: 238 251 246;
+  --color-text-muted: 174 196 191;
+  --color-hover-default: rgba(100, 225, 196, 0.08);
+  --color-marketing-logo: 100 225 196;
+  --color-illustration-outline: 127 228 205;
+}
+/* Resolve roles locally too. Some hosts put the theme on body instead of the root. */
+bit-side-nav,
+bit-side-nav nav,
+bit-side-nav [data-nav-version],
+popup-header [data-testid="app-bar"] {
+  --color-nav-bg-brand: var(--tv-nav);
+  --color-nav-bg-brand-hover: #123f38;
+  --color-nav-bg-brand-soft: #184d43;
+  --color-nav-fg-body: #f1fcf8;
+  --color-nav-fg-heading: #a2c9c0;
+  --color-nav-border: #2a534c;
+  --color-nav-border-focus: #79f2d5;
+}
+bit-nav-logo a {
+  display: flex;
+  align-items: center;
+}
+bit-nav-logo a bit-svg svg {
+  max-width: 134px;
+  max-height: 40px;
+}
+bit-nav-logo a[class*="h-[73px]"] bit-svg svg {
+  top: 16px;
+}
+bit-nav-section > [role="group"] {
+  margin-top: 16px;
+}
+bit-nav-section > [role="group"] > :first-child {
+  letter-spacing: 0.095em;
+  margin-bottom: 5px;
+}
+bit-side-nav [data-testid="nav-item-container"] {
+  border-radius: 10px;
+}
+bit-side-nav [data-testid="nav-item-container"]:has([aria-current="page"]),
+bit-side-nav bit-nav-item[aria-pressed="true"] [data-testid="nav-item-container"] {
+  background: #184d43;
+  box-shadow: inset 3px 0 var(--tv-mint);
+}
+bit-side-nav [dir="rtl"] [data-testid="nav-item-container"]:has([aria-current="page"]) {
+  box-shadow: inset -3px 0 var(--tv-mint);
+}
+bit-side-nav bit-nav-item[aria-pressed="true"] bit-icon,
+bit-side-nav [aria-current="page"] bit-icon {
+  color: #7ff2d7;
+}
+bit-side-nav bit-nav-logo svg .tw-fill-text-main,
+bit-side-nav bit-nav-logo svg > path:not(.tv-key) {
+  fill: #f4fffb;
+}
+bit-side-nav bit-nav-logo svg g path:first-child {
+  fill: #2bcfb1;
+}
+bit-side-nav bit-nav-logo svg .tv-key {
+  fill: #032a23;
+}
+bit-header h1,
+popup-header h1,
+.vault h1 {
+  letter-spacing: -0.03em;
+  font-weight: 680;
+}
+bit-search form[role="search"] {
+  color: var(--tv-muted);
+  border-radius: 13px;
+  background-color: var(--tv-subtle);
+  border-color: var(--tv-line);
+}
+bit-search form[role="search"]:focus-within {
+  outline: 2px solid var(--tv-accent);
+  outline-offset: -1px;
+  box-shadow: none;
+  background-color: var(--tv-surface);
+}
+bit-search form[role="search"] bit-icon {
+  color: var(--tv-accent);
+}
+bit-search input::placeholder {
+  color: var(--tv-muted);
+}
+/* The pinned web vault uses a different host for its items and search. */
+app-vault bit-table th, app-vault-items bit-table th {
+  color: var(--tv-muted);
+  background: var(--tv-subtle);
+  font-size: 13px;
+}
+app-vault table td, app-vault-items table td { border-color: var(--tv-line); }
+app-vault table tbody tr:hover td, app-vault-items table tbody tr:hover td { background: var(--tv-subtle); }
+app-vault table td [bitLink], app-vault-items table td [bitLink] { font-weight: 620; }
+app-vault bit-search form, app-vault-items bit-search form { min-height: 44px; }
 
-/* The icon font's "shield" is the upstream logo mark; show the padlock instead. */
-.bwi-shield:before {
-  content: "\f136" !important;
+/* Keep the original search field, focus order and shortcut. The wide view gives
+   it the width of both columns. Small screens keep the native stacked flow. */
+@media (min-width: 1000px) {
+  app-vault > div:has(> div > app-vault-filter [data-testid="filters-body"] > div > bit-search) {
+    position: relative;
+    padding-top: 64px;
+  }
+  app-vault app-vault-filter [data-testid="filters-body"] > div:has(> bit-search) {
+    margin: 0;
+  }
+  app-vault app-vault-filter [data-testid="filters-body"] > div > bit-search {
+    position: absolute;
+    inset-inline: 10px;
+    top: 0;
+    display: block;
+    width: auto;
+  }
+}
+app-vault-filter [data-testid="filters"] {
+  border-radius: 14px;
+  border-color: var(--tv-line);
+  background: var(--tv-surface);
+}
+app-vault-filter [data-testid="filters-header"] {
+  border-radius: 13px 13px 0 0;
+  background: var(--tv-subtle);
+  border-color: var(--tv-line);
+  letter-spacing: 0.06em;
+}
+app-vault-filter app-filter-section li > span > button,
+app-vault-filter app-filter-section li > span > a {
+  border-radius: 7px;
+  min-height: 28px;
+}
+app-vault-items td app-vault-icon > div > div:has(> .bwi) {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  width: 34px;
+  background: var(--tv-subtle);
+  color: var(--tv-muted);
+  border-radius: 10px;
 }

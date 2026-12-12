@@ -46,8 +46,8 @@ Edit `vault/brand.properties`, then run `vault/build.sh --install`.
 
 The name is final: **Taviri** (Tahitian for "key"), package id `io.github.perlytiara.taviri`.
 The icon, logo and colour come from the **brand kit** shared with the web vault
-(`brand/` in the Taviri repository, exported from the server folder). Its artwork, a keyhole, is a
-placeholder until the owner approves or replaces it.
+(`brand/` in the Taviri repository, exported from the server folder). The ink T key sits on a mint tile.
+The full-width search button opens the existing vault search screen.
 
 The folder `vault/`, the repo name and the `Vault fork:` markers keep the project's working name;
 only what the phone shows carries the brand.
@@ -59,10 +59,11 @@ only what the phone shows carries the brand.
 
 | From the kit | Becomes |
 |---|---|
-| `glyph.svg` (keyhole alone) | launcher icon front layer, themed-icon layer, start-up logo, status bar icon |
+| `glyph.svg` (T key alone) | launcher icon front layer, themed-icon layer, start-up logo, status bar icon |
 | `mark.svg` + `glyph.svg` | the small colour logo in autofill pop-ups |
 | `logo.svg` (mark + wordmark) | the logo on the login screen, coloured by the light or dark theme |
-| `brand.json` → `colour` | launcher icon background, and the hue of the whole palette when `hue` is empty |
+| `brand.json` → `signal` and `ink` | launcher background and foreground |
+| `brand.json` → `colour` | palette hue when `hue` is empty, plus a fallback for older kits |
 
 When the kit changes (new artwork, new colour), `vault/build.sh --install` picks it up; nothing
 else to edit. `vault/tools/preview.py` draws `vault/preview/brand.png` to look at the result
