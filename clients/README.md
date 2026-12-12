@@ -40,6 +40,9 @@ look with the new autofill features.
 
 ## Desktop app (macOS, Apple silicon)
 
+The optional [native password provider](../docs/native-autofill.md) requires Apple
+provisioning. The local build below leaves it disabled.
+
 ```bash
 clients/desktop/build.sh
 ```

@@ -11,3 +11,4 @@ Apply in order with `git am` on top of upstream commit `6366dd5b848eeef3206501d4
 | [0004](0004-Vault-fork-say-No-server-yet-instead-of-a-generic-er.patch) | Vault fork: say "No server yet" instead of a generic error | 13 |
 | [0005](0005-Taviri-key-and-vault-navigation.patch) | Taviri T key, vault search and selected navigation | 29 |
 | [0006](0006-Verify-search-accessibility-and-branded-dialogs.patch) | Verify search accessibility and branded vault dialog text | 1 |
+| [0007](0007-verified-native-logins.patch) | Verify native app login requests for saved website accounts | 25 |

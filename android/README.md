@@ -13,8 +13,9 @@ What it changes:
 
 - own package id (`io.github.perlytiara.taviri`), name, launcher icon, logos and colours, all
   generated from `vault/brand.properties` and the [brand kit](../brand/);
-- F-Droid flavour: no Google services, so no push notifications (the vault syncs when the app is
-  opened or refreshed);
+- F-Droid builds use no Google Play services or push relay. The
+  [native login integration](../docs/native-autofill.md) checks public credential delegations
+  through the Digital Asset Links HTTPS service.
 - a login's custom fields are filled into the boxes named like them, with the same rules as the
   browser extension;
 - a built-in default server with a clear "No server yet" state while it is a placeholder, and a

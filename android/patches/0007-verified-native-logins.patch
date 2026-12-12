@@ -1,0 +1,1257 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Taviri <taviri@localhost>
+Date: Sat, 12 Dec 2026 08:40:06 +0100
+Subject: [PATCH] Verify native Android login requests for saved website
+ accounts
+
+Check the Android caller, installed signer and exact website credential grant before offering a mapped password. Limit native targets to focused login controls, preserve account selection and add fixture tests.
+---
+ app/src/main/AndroidManifest.xml              |  3 +
+ .../autofill/builder/SaveInfoBuilderImpl.kt   |  2 +
+ .../data/autofill/di/AutofillModule.kt        |  2 +
+ .../manager/AutofillCompletionManagerImpl.kt  | 23 ++++--
+ .../autofill/parser/AutofillParserImpl.kt     | 23 +++++-
+ .../data/autofill/parser/NativeLoginFields.kt | 68 +++++++++++++++++
+ .../data/autofill/util/ViewNodeExtensions.kt  |  7 +-
+ .../builder/CredentialEntryBuilderImpl.kt     |  5 +-
+ .../manager/BitwardenCredentialManagerImpl.kt | 12 ++-
+ .../ciphermatching/AppLoginVerifier.kt        | 67 +++++++++++++++++
+ .../ciphermatching/CipherMatchingManager.kt   | 11 +++
+ .../CipherMatchingManagerImpl.kt              | 41 ++++++++++
+ .../manager/ciphermatching/LinkedLoginApp.kt  | 51 +++++++++++++
+ .../manager/di/PlatformManagerModule.kt       |  3 +
+ .../itemlisting/VaultItemListingViewModel.kt  | 27 +++++++
+ .../manager/AutofillCompletionManagerTest.kt  | 23 +++++-
+ .../autofill/parser/AutofillParserTests.kt    |  2 +-
+ .../autofill/parser/NativeLoginFieldsTest.kt  | 71 ++++++++++++++++++
+ .../autofill/util/ViewNodeExtensionsTest.kt   | 16 ++++
+ .../builder/CredentialEntryBuilderTest.kt     | 21 +++++-
+ .../ciphermatching/AppLoginVerifierTest.kt    | 75 +++++++++++++++++++
+ .../CipherMatchingManagerTest.kt              | 54 +++++++++++++
+ .../ciphermatching/LinkedLoginAppTest.kt      | 58 ++++++++++++++
+ .../VaultItemListingViewModelTest.kt          |  9 +++
+ vault/AUTOFILL.md                             | 62 +++++++++++++++
+ 25 files changed, 722 insertions(+), 14 deletions(-)
+ create mode 100644 app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFields.kt
+ create mode 100644 app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifier.kt
+ create mode 100644 app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginApp.kt
+ create mode 100644 app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFieldsTest.kt
+ create mode 100644 app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifierTest.kt
+ create mode 100644 app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginAppTest.kt
+ create mode 100644 vault/AUTOFILL.md
+
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 6029df624..1a1cde70f 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -374,6 +374,9 @@
+     </application>
+
+     <queries>
++        <!-- Vault fork: verify only these installed app certificates for website logins. -->
++        <package android:name="com.billboss.app" />
++        <package android:name="com.discord" />
+         <intent>
+             <action android:name="android.media.action.IMAGE_CAPTURE" />
+         </intent>
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/builder/SaveInfoBuilderImpl.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/builder/SaveInfoBuilderImpl.kt
+index 91d5f45f7..93c9808d6 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/builder/SaveInfoBuilderImpl.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/builder/SaveInfoBuilderImpl.kt
+@@ -3,6 +3,7 @@ package com.x8bit.bitwarden.data.autofill.builder
+ import android.service.autofill.FillRequest
+ import android.service.autofill.SaveInfo
+ import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.LinkedLoginApp
+ import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
+ import timber.log.Timber
+
+@@ -20,6 +21,7 @@ class SaveInfoBuilderImpl(
+         packageName: String?,
+     ): SaveInfo? {
+         Timber.d("Autofill request constructing SaveInfo -- ${fillRequest.id}")
++        if (LinkedLoginApp.fromPackage(packageName) != null) return null
+         // Make sure that the save prompt is possible.
+         val canPerformSaveRequest = autofillPartition.canPerformSaveRequest
+         if (settingsRepository.isAutofillSavePromptDisabled || !canPerformSaveRequest) return null
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/di/AutofillModule.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/di/AutofillModule.kt
+index cc06d2097..9f3a7987e 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/di/AutofillModule.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/di/AutofillModule.kt
+@@ -86,12 +86,14 @@ object AutofillModule {
+     @Singleton
+     @Provides
+     fun provideAutofillCompletionManager(
++        cipherMatchingManager: CipherMatchingManager,
+         autofillParser: AutofillParser,
+         dispatcherManager: DispatcherManager,
+         organizationEventManager: OrganizationEventManager,
+         totpManager: AutofillTotpManager,
+     ): AutofillCompletionManager =
+         AutofillCompletionManagerImpl(
++            cipherMatchingManager = cipherMatchingManager,
+             autofillParser = autofillParser,
+             dispatcherManager = dispatcherManager,
+             organizationEventManager = organizationEventManager,
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerImpl.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerImpl.kt
+index c7acb6b50..62b0f761b 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerImpl.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerImpl.kt
+@@ -6,6 +6,7 @@ import com.bitwarden.core.data.manager.dispatcher.DispatcherManager
+ import com.bitwarden.vault.CipherView
+ import com.x8bit.bitwarden.data.autofill.builder.FilledDataBuilder
+ import com.x8bit.bitwarden.data.autofill.builder.FilledDataBuilderImpl
++import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
+ import com.x8bit.bitwarden.data.autofill.model.AutofillRequest
+ import com.x8bit.bitwarden.data.autofill.parser.AutofillParser
+ import com.x8bit.bitwarden.data.autofill.util.buildDataset
+@@ -13,6 +14,8 @@ import com.x8bit.bitwarden.data.autofill.util.createAutofillSelectionResultInten
+ import com.x8bit.bitwarden.data.autofill.util.getAutofillAssistStructureOrNull
+ import com.x8bit.bitwarden.data.autofill.util.toAutofillAppInfo
+ import com.x8bit.bitwarden.data.autofill.util.toAutofillCipherProvider
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.LinkedLoginApp
+ import com.x8bit.bitwarden.data.platform.manager.event.OrganizationEventManager
+ import com.x8bit.bitwarden.data.platform.manager.model.OrganizationEvent
+ import kotlinx.coroutines.CoroutineScope
+@@ -25,6 +28,7 @@ import timber.log.Timber
+ @Suppress("LongParameterList")
+ class AutofillCompletionManagerImpl(
+     private val autofillParser: AutofillParser,
++    private val cipherMatchingManager: CipherMatchingManager,
+     dispatcherManager: DispatcherManager,
+     private val filledDataBuilderProvider: (CipherView) -> FilledDataBuilder =
+         { createSingleItemFilledDataBuilder(cipherView = it) },
+@@ -58,11 +62,18 @@ class AutofillCompletionManagerImpl(
+             return
+         }
+
+-        val fillDataBuilder = filledDataBuilderProvider(cipherView)
+-        // We'll launch a coroutine here but this code will technically run synchronously given
+-        // how we've constructed a single-item AutofillCipherProvider.
+         mainScope.launch {
+-            val dataset = fillDataBuilder
++            // Search and unlock can outlive the original suggestions. Recheck the chosen item.
++            val app = LinkedLoginApp.fromUri(autofillRequest.uri)
++            if (app != null) {
++                val allowed = autofillRequest.partition is AutofillPartition.Login &&
++                    cipherMatchingManager.permitsLinkedLogin(app.appUri, cipherView)
++                if (!allowed) {
++                    activity.cancelAndFinish()
++                    return@launch
++                }
++            }
++            val dataset = filledDataBuilderProvider(cipherView)
+                 .build(autofillRequest)
+                 .filledPartitions
+                 .firstOrNull()
+@@ -75,7 +86,9 @@ class AutofillCompletionManagerImpl(
+                     activity.cancelAndFinish()
+                     return@launch
+                 }
+-            totpManager.tryCopyTotpToClipboard(cipherView = cipherView)
++            if (app == null) {
++                totpManager.tryCopyTotpToClipboard(cipherView = cipherView)
++            }
+             val resultIntent = createAutofillSelectionResultIntent(dataset)
+             Timber.d("Autofill success")
+             activity.setResultAndFinish(resultIntent = resultIntent)
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserImpl.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserImpl.kt
+index d246e4972..adb923a37 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserImpl.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserImpl.kt
+@@ -26,6 +26,7 @@ import com.x8bit.bitwarden.data.autofill.util.isPhoneField
+ import com.x8bit.bitwarden.data.autofill.util.toAutofillView
+ import com.x8bit.bitwarden.data.autofill.util.website
+ import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.LinkedLoginApp
+ import com.x8bit.bitwarden.data.platform.repository.SettingsRepository
+ import timber.log.Timber
+
+@@ -136,6 +137,22 @@ internal class AutofillParserImpl(
+         fillRequest: FillRequest?,
+     ): AutofillRequest {
+         Timber.d("Parsing AssistStructure -- ${fillRequest?.id}")
++        // The system activity, never the ID package or the window title, owns an app link.
++        val owner = assistStructure.activityComponent?.packageName
++        LinkedLoginApp.fromPackage(owner)?.let { app ->
++            if (app.isBlocked(settingsRepository.blockedAutofillUris)) return AutofillRequest.Unfillable
++            val fields = assistStructure.nativeLoginFields()
++            if (fields.isEmpty()) return AutofillRequest.Unfillable
++            val inline = settingsRepository.isInlineAutofillEnabled
++            return AutofillRequest.Fillable(
++                inlinePresentationSpecs = fillRequest.getInlinePresentationSpecs(autofillAppInfo, inline),
++                ignoreAutofillIds = emptyList(),
++                maxInlineSuggestionsCount = fillRequest.getMaxInlineSuggestionsCount(autofillAppInfo, inline),
++                packageName = app.packageName,
++                partition = AutofillPartition.Login(views = fields),
++                uri = app.appUri,
++            )
++        }
+         // Identity classification/fulfillment ship together: until this flag is on, every node
+         // must classify exactly as it did before identity heuristics existed, so behaviors like
+         // updateForMissingUsernameFields's Unused-only promotion keep working unchanged.
+@@ -172,11 +189,15 @@ internal class AutofillParserImpl(
+             }
+             ?: return AutofillRequest.Unfillable
+
+-        val packageName = traversalDataList.buildPackageNameOrNull(
++        val packageName = owner ?: traversalDataList.buildPackageNameOrNull(
+             assistStructure = assistStructure,
+         )
+         val uri = focusedView.buildUriOrNull(packageName = packageName)
+
++        // Reject a package inferred from app-controlled view metadata pretending to be linked.
++        if (LinkedLoginApp.fromUri(uri) != null || LinkedLoginApp.fromPackage(packageName) != null) {
++            return AutofillRequest.Unfillable
++        }
+         // The view is unfillable if the URI is block listed.
+         if ((settingsRepository.blockedAutofillUris + BLOCK_LISTED_URIS).contains(uri)) {
+             return AutofillRequest.Unfillable
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFields.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFields.kt
+new file mode 100644
+index 000000000..be2feb49d
+--- /dev/null
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFields.kt
+@@ -0,0 +1,68 @@
++package com.x8bit.bitwarden.data.autofill.parser
++
++import android.app.assist.AssistStructure
++import android.text.InputType
++import android.view.View
++import com.x8bit.bitwarden.data.autofill.model.AutofillView
++
++/**
++ * Vault fork: only OS text targets in the focused native sign-in form. This path never
++ * reads field contents, infers a field from its neighbour, or includes custom fields.
++ */
++internal fun AssistStructure.nativeLoginFields(): List<AutofillView.Login> {
++    val windows = (0 until windowNodeCount).map { index ->
++        val fields = mutableListOf<AutofillView.Login>()
++        getWindowNodeAt(index).rootViewNode?.collectLoginFields(fields)
++        fields
++    }
++    val focused = windows.singleOrNull { fields -> fields.any { it.data.isFocused } }
++        ?: return emptyList()
++    return focused.takeIf { fields ->
++        fields.count { it.data.isFocused } == 1 &&
++            fields.count { it is AutofillView.Login.Password } <= 1 &&
++            fields.count { it is AutofillView.Login.Username } <= 1 &&
++            fields.distinctBy { it.data.autofillId }.size == fields.size
++    }.orEmpty()
++}
++
++private fun AssistStructure.ViewNode.collectLoginFields(fields: MutableList<AutofillView.Login>) {
++    if (visibility != View.VISIBLE || !isEnabled || webDomain != null || htmlInfo != null) return
++    if (autofillType == View.AUTOFILL_TYPE_TEXT) loginField()?.let(fields::add)
++    for (index in 0 until childCount) getChildAt(index).collectLoginFields(fields)
++}
++
++private val USER_HINTS = setOf("username", "emailaddress", "email", "usernameoremail")
++private val PASSWORD_HINTS = setOf("password", "current-password", "currentpassword")
++private val USER_LABELS = setOf(
++    "username", "email", "e-mail", "email or phone number", "e-mail or phone number",
++    "adresse e-mail", "e-mail ou numéro de téléphone", "identifiant",
++)
++private val EXCLUDED_HINTS = setOf(
++    "newusername", "newpassword", "new-password", "one-time-code", "smsotpcode", "otp",
++)
++
++private fun AssistStructure.ViewNode.loginField(): AutofillView.Login? {
++    val id = autofillId ?: return null
++    val hints = autofillHints.orEmpty().map { it.lowercase() }
++    if (hints.any { it in EXCLUDED_HINTS }) return null
++    val username = hints.any { it in USER_HINTS } ||
++        hint?.trim()?.lowercase() in USER_LABELS
++    val passwordInput = inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
++        inputType and InputType.TYPE_MASK_VARIATION in setOf(
++            InputType.TYPE_TEXT_VARIATION_PASSWORD,
++            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
++            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
++        )
++    val password = hints.any { it in PASSWORD_HINTS } || passwordInput
++    if (username == password) return null
++    val data = AutofillView.Data(
++        autofillId = id,
++        autofillOptions = emptyList(),
++        autofillType = View.AUTOFILL_TYPE_TEXT,
++        isFocused = isFocused,
++        textValue = null,
++        hasPasswordTerms = password,
++        website = null,
++    )
++    return if (password) AutofillView.Login.Password(data) else AutofillView.Login.Username(data)
++}
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensions.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensions.kt
+index abba537d1..23b4f4a3f 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensions.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensions.kt
+@@ -34,6 +34,10 @@ private val SUPPORTED_VIEW_HINTS: List<String> = listOf(
+     View.AUTOFILL_HINT_CREDIT_CARD_SECURITY_CODE,
+     View.AUTOFILL_HINT_EMAIL_ADDRESS,
+     View.AUTOFILL_HINT_PASSWORD,
++    // Vault fork: common hints on native virtual fields, including game sign-in forms.
++    "current-password",
++    "currentPassword",
++    "usernameOrEmail",
+     View.AUTOFILL_HINT_USERNAME,
+ )
+
+@@ -229,7 +233,8 @@ private fun String.toBitwardenAutofillHintOrNull(): AutofillHint? =
+         View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_DATE -> AutofillHint.Card.EXPIRATION_DATE
+         View.AUTOFILL_HINT_CREDIT_CARD_NUMBER -> AutofillHint.Card.NUMBER
+         View.AUTOFILL_HINT_CREDIT_CARD_SECURITY_CODE -> AutofillHint.Card.SECURITY_CODE
+-        View.AUTOFILL_HINT_PASSWORD -> AutofillHint.Login.PASSWORD
++        "current-password", "currentPassword", View.AUTOFILL_HINT_PASSWORD -> AutofillHint.Login.PASSWORD
++        "usernameOrEmail",
+         View.AUTOFILL_HINT_EMAIL_ADDRESS,
+         View.AUTOFILL_HINT_USERNAME,
+             -> AutofillHint.Login.USERNAME
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderImpl.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderImpl.kt
+index 614fcc38f..7a500c871 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderImpl.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderImpl.kt
+@@ -48,6 +48,9 @@ class CredentialEntryBuilderImpl(
+     ): List<PasswordCredentialEntry> = beginGetPasswordCredentialOptions
+         .flatMap { option ->
+             cipherListViews
++                .filter {
++                    option.allowedUserIds.isEmpty() || it.login?.username in option.allowedUserIds
++                }
+                 .toPasswordCredentialEntryList(
+                     userId = userId,
+                     option = option,
+@@ -108,7 +111,7 @@ class CredentialEntryBuilderImpl(
+                     beginGetPasswordOption = option,
+                 )
+                 .setDisplayName(cipherView.name)
+-                .setAutoSelectAllowed(this.size == 1)
++                .setAutoSelectAllowed(false)
+                 .setIcon(getCredentialEntryIcon())
+                 .apply {
+                     if (!isUserVerified) {
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/manager/BitwardenCredentialManagerImpl.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/manager/BitwardenCredentialManagerImpl.kt
+index fdd575e06..613fe313d 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/manager/BitwardenCredentialManagerImpl.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/credentials/manager/BitwardenCredentialManagerImpl.kt
+@@ -36,6 +36,7 @@ import com.x8bit.bitwarden.data.credentials.model.PasskeyAttestationOptions
+ import com.x8bit.bitwarden.data.credentials.model.UserVerificationRequirement
+ import com.x8bit.bitwarden.data.credentials.sanitizer.PasskeyAttestationOptionsSanitizer
+ import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.LinkedLoginApp
+ import com.x8bit.bitwarden.data.platform.util.getAppOrigin
+ import com.x8bit.bitwarden.data.platform.util.getAppSigningSignatureFingerprint
+ import com.x8bit.bitwarden.data.platform.util.getSignatureFingerprintAsHexString
+@@ -191,15 +192,20 @@ class BitwardenCredentialManagerImpl(
+
+         val passwordCredentialResult = getCredentialsRequest
+             .callingAppInfo
+-            ?.packageName
+-            ?.let { packageName ->
++            ?.takeIf { getCredentialsRequest.beginGetPasswordOptions.isNotEmpty() }
++            ?.let { caller ->
++                val packageName = caller.packageName
+                 getCredentialsRequest
+                     .beginGetPasswordOptions
+                     .toPasswordCredentialEntries(
+                         userId = getCredentialsRequest.userId,
+                         cipherListViews = cipherMatchingManager.filterCiphersForMatches(
+-                            cipherListViews = cipherListViews,
++                            cipherListViews = cipherListViews
++                                .filter { it.isActiveWithCopyablePassword },
+                             matchUri = packageName.toAndroidAppUriString(),
++                            caller = caller.takeIf {
++                                LinkedLoginApp.fromPackage(packageName) != null
++                            },
+                         ),
+                     )
+             }
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifier.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifier.kt
+new file mode 100644
+index 000000000..889fd8c2e
+--- /dev/null
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifier.kt
+@@ -0,0 +1,67 @@
++package com.x8bit.bitwarden.data.platform.manager.ciphermatching
++
++import android.content.Context
++import android.content.pm.PackageManager
++import androidx.credentials.provider.CallingAppInfo
++import com.bitwarden.core.data.manager.dispatcher.DispatcherManager
++import com.bitwarden.network.service.DigitalAssetLinkService
++import com.x8bit.bitwarden.data.platform.util.getSignatureFingerprintAsHexString
++import dagger.hilt.android.qualifiers.ApplicationContext
++import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
++import java.security.MessageDigest
++import javax.inject.Inject
++
++private const val GET_LOGIN_CREDS = "delegate_permission/common.get_login_creds"
++private const val VERIFICATION_TIMEOUT_MS = 1_500L
++
++/** Vault fork: validate the OS identity on every request, including after unlocking. */
++class AppLoginVerifier @Inject constructor(
++    @ApplicationContext private val context: Context,
++    private val service: DigitalAssetLinkService,
++    private val dispatchers: DispatcherManager,
++) {
++    internal suspend fun verify(app: LinkedLoginApp, caller: CallingAppInfo?): Boolean =
++        withContext(dispatchers.io) {
++            val signer = installedSigner(app.packageName) ?: return@withContext false
++            verifySigner(app, signer, caller)
++        }
++
++    internal suspend fun verifySigner(
++        app: LinkedLoginApp,
++        signer: String,
++        caller: CallingAppInfo?,
++    ): Boolean {
++        // An origin-bearing caller must never use a native app association.
++        if (signer.isBlank()) return false
++        if (caller != null) {
++            val matches = runCatching {
++                caller.packageName == app.packageName &&
++                    !caller.isOriginPopulated() &&
++                    caller.getSignatureFingerprintAsHexString() == signer
++            }.getOrDefault(false)
++            if (!matches) return false
++        }
++        // Only public app metadata leaves this device. No saved URI or login data.
++        return withTimeoutOrNull(VERIFICATION_TIMEOUT_MS) {
++            service.checkDigitalAssetLinksRelations(
++                sourceWebSite = app.origin,
++                targetPackageName = app.packageName,
++                targetCertificateFingerprint = signer,
++                relations = listOf(GET_LOGIN_CREDS),
++            ).getOrNull()?.linked
++        } == true
++    }
++
++    @Suppress("DEPRECATION")
++    private fun installedSigner(packageName: String): String? = runCatching {
++        val info = context.packageManager
++            .getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
++            .signingInfo ?: return null
++        if (info.hasMultipleSigners()) return null
++        val signature = info.apkContentsSigners.singleOrNull() ?: return null
++        MessageDigest.getInstance("SHA-256")
++            .digest(signature.toByteArray())
++            .joinToString(":") { it.toHexString(HexFormat.UpperCase) }
++    }.getOrNull()
++}
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManager.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManager.kt
+index 3f2f55409..db3747eda 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManager.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManager.kt
+@@ -1,6 +1,8 @@
+ package com.x8bit.bitwarden.data.platform.manager.ciphermatching
+
++import androidx.credentials.provider.CallingAppInfo
+ import com.bitwarden.vault.CipherListView
++import com.bitwarden.vault.CipherView
+
+ /**
+  * A manager for matching ciphers based on special criteria.
+@@ -12,5 +14,14 @@ interface CipherMatchingManager {
+     suspend fun filterCiphersForMatches(
+         cipherListViews: List<CipherListView>,
+         matchUri: String,
++        caller: CallingAppInfo? = null,
++        includeLinkedWebsites: Boolean = true,
+     ): List<CipherListView>
++
++    /** Recheck a linked native target after the user picks a login or unlocks. */
++    suspend fun permitsLinkedLogin(
++        matchUri: String,
++        cipher: CipherView,
++        caller: CallingAppInfo? = null,
++    ): Boolean
+ }
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerImpl.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerImpl.kt
+index 66705426f..9e21fe407 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerImpl.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerImpl.kt
+@@ -1,6 +1,8 @@
+ package com.x8bit.bitwarden.data.platform.manager.ciphermatching
+
++import androidx.credentials.provider.CallingAppInfo
+ import com.bitwarden.vault.CipherListView
++import com.bitwarden.vault.CipherView
+ import com.bitwarden.vault.LoginUriView
+ import com.bitwarden.vault.UriMatchType
+ import com.x8bit.bitwarden.data.autofill.util.login
+@@ -12,6 +14,7 @@ import com.x8bit.bitwarden.data.platform.util.getHostOrNull
+ import com.x8bit.bitwarden.data.platform.util.getHostWithPortOrNull
+ import com.x8bit.bitwarden.data.platform.util.getWebHostFromAndroidUriOrNull
+ import com.x8bit.bitwarden.data.platform.util.hasPort
++import com.x8bit.bitwarden.data.platform.util.isActive
+ import com.x8bit.bitwarden.data.platform.util.isAndroidApp
+ import com.x8bit.bitwarden.data.platform.util.regexOrNull
+ import com.x8bit.bitwarden.data.vault.repository.VaultRepository
+@@ -29,14 +32,43 @@ private const val GET_DOMAINS_TIMEOUT_MS: Long = 1_000L
+  * ciphers based on special criteria.
+  */
+ class CipherMatchingManagerImpl(
++    private val appLoginVerifier: AppLoginVerifier,
+     private val resourceCacheManager: ResourceCacheManager,
+     private val settingsRepository: SettingsRepository,
+     private val vaultRepository: VaultRepository,
+ ) : CipherMatchingManager {
++    override suspend fun permitsLinkedLogin(
++        matchUri: String,
++        cipher: CipherView,
++        caller: CallingAppInfo?,
++    ): Boolean {
++        val app = LinkedLoginApp.fromUri(matchUri) ?: return false
++        val default = settingsRepository.defaultUriMatchType.toSdkUriMatchType()
++        return cipher.isActive &&
++            !app.isBlocked(settingsRepository.blockedAutofillUris) &&
++            app.matches(cipher.login?.uris, default) &&
++            appLoginVerifier.verify(app, caller)
++    }
++
+     override suspend fun filterCiphersForMatches(
+         cipherListViews: List<CipherListView>,
+         matchUri: String,
++        caller: CallingAppInfo?,
++        includeLinkedWebsites: Boolean,
+     ): List<CipherListView> {
++        // Vault fork: keep the original app URI on the dataset. Never feed an associated
++        // website back through equivalent domains, regular expressions or fuzzy matching.
++        LinkedLoginApp.fromUri(matchUri)?.let { app ->
++            if (app.isBlocked(settingsRepository.blockedAutofillUris) ||
++                !appLoginVerifier.verify(app, caller)
++            ) {
++                return emptyList()
++            }
++            val default = settingsRepository.defaultUriMatchType.toSdkUriMatchType()
++            return cipherListViews.filter {
++                it.isActive && app.matches(it.login?.uris, default, includeLinkedWebsites)
++            }
++        }
+         val equivalentDomainsData = vaultRepository
+             .domainsStateFlow
+             .mapNotNull { it.data }
+@@ -195,6 +227,15 @@ private fun LoginUriView.checkForMatch(
+     val matchType = this.match ?: defaultUriMatchType
+     val loginViewUri = this.uri
+
++    // A different package cannot inherit one of these sites through an equivalent
++    // domain or a reverse-DNS guess. An explicit URI for a different app stays separate.
++    if (isAndroidApp && loginViewUri != null && LinkedLoginApp.entries.any {
++            loginViewUri.contains(it.host, ignoreCase = true) && it.ownsWebsite(loginViewUri)
++        }
++    ) {
++        return MatchResult.NONE
++    }
++
+     return if (!loginViewUri.isNullOrBlank()) {
+         when (matchType) {
+             UriMatchType.DOMAIN -> {
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginApp.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginApp.kt
+new file mode 100644
+index 000000000..da922207b
+--- /dev/null
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginApp.kt
+@@ -0,0 +1,51 @@
++package com.x8bit.bitwarden.data.platform.manager.ciphermatching
++
++import com.bitwarden.vault.LoginUriView
++import com.bitwarden.vault.UriMatchType
++import java.net.URI
++
++/**
++ * Vault fork: only these public website owners may be queried. A package name alone is
++ * never proof. Check the installed signer and the live credential delegation separately.
++ */
++internal enum class LinkedLoginApp(val packageName: String, val host: String) {
++    BILLBOSS("com.billboss.app", "billboss.coal.marketing"),
++    DISCORD("com.discord", "discord.com"),
++    ;
++
++    val appUri: String get() = "androidapp://$packageName"
++    val origin: String get() = "https://$host"
++
++    fun isBlocked(blocked: List<String>): Boolean = blocked.any {
++        it == appUri || it == packageName || ownsWebsite(it)
++    }
++
++    // Do not accept a parent domain, subdomain, userinfo, HTTP, alternative port or
++    // an Android package inferred by reversing the hostname. A bare host implies HTTPS.
++    fun ownsWebsite(value: String): Boolean {
++        val uri = runCatching {
++            URI(if (value.contains("://")) value else "https://$value")
++        }.getOrNull() ?: return false
++        return uri.scheme.equals("https", ignoreCase = true) &&
++            uri.host.equals(host, ignoreCase = true) &&
++            (uri.rawAuthority.equals(host, true) || uri.rawAuthority.equals("$host:443", true))
++    }
++
++    fun matches(
++        uris: List<LoginUriView>?,
++        defaultMatch: UriMatchType,
++        includeWebsites: Boolean = true,
++    ): Boolean = uris.orEmpty().any { link ->
++        val value = link.uri ?: return@any false
++        when (link.match ?: defaultMatch) {
++            UriMatchType.NEVER, UriMatchType.REGULAR_EXPRESSION -> false
++            UriMatchType.EXACT, UriMatchType.STARTS_WITH -> value == appUri
++            UriMatchType.DOMAIN, UriMatchType.HOST -> value == appUri || (includeWebsites && ownsWebsite(value))
++        }
++    }
++
++    companion object {
++        fun fromPackage(name: String?): LinkedLoginApp? = entries.find { it.packageName == name }
++        fun fromUri(uri: String?): LinkedLoginApp? = entries.find { it.appUri == uri }
++    }
++}
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/di/PlatformManagerModule.kt b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/di/PlatformManagerModule.kt
+index e206369e3..43f5727bc 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/di/PlatformManagerModule.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/data/platform/manager/di/PlatformManagerModule.kt
+@@ -64,6 +64,7 @@ import com.x8bit.bitwarden.data.platform.manager.ReviewPromptManager
+ import com.x8bit.bitwarden.data.platform.manager.ReviewPromptManagerImpl
+ import com.x8bit.bitwarden.data.platform.manager.SdkClientManager
+ import com.x8bit.bitwarden.data.platform.manager.SdkClientManagerImpl
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.AppLoginVerifier
+ import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+ import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManagerImpl
+ import com.x8bit.bitwarden.data.platform.manager.clipboard.BitwardenClipboardManager
+@@ -162,11 +163,13 @@ object PlatformManagerModule {
+     @Provides
+     @Singleton
+     fun providesCipherMatchingManager(
++        appLoginVerifier: AppLoginVerifier,
+         resourceCacheManager: ResourceCacheManager,
+         settingsRepository: SettingsRepository,
+         vaultRepository: VaultRepository,
+     ): CipherMatchingManager =
+         CipherMatchingManagerImpl(
++            appLoginVerifier = appLoginVerifier,
+             resourceCacheManager = resourceCacheManager,
+             settingsRepository = settingsRepository,
+             vaultRepository = vaultRepository,
+diff --git a/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModel.kt b/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModel.kt
+index ef957fa63..8172d9ed2 100644
+--- a/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModel.kt
++++ b/app/src/main/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModel.kt
+@@ -64,6 +64,7 @@ import com.x8bit.bitwarden.data.platform.manager.FeatureFlagManager
+ import com.x8bit.bitwarden.data.platform.manager.PolicyManager
+ import com.x8bit.bitwarden.data.platform.manager.SpecialCircumstanceManager
+ import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.LinkedLoginApp
+ import com.x8bit.bitwarden.data.platform.manager.clipboard.BitwardenClipboardManager
+ import com.x8bit.bitwarden.data.platform.manager.event.OrganizationEventManager
+ import com.x8bit.bitwarden.data.platform.manager.model.OrganizationEvent
+@@ -2651,6 +2652,28 @@ class VaultItemListingViewModel @AssistedInject constructor(
+             bitwardenCredentialManager.isUserVerified = false
+             clearDialogState()
+
++            val request = state.providerGetPasswordCredentialRequest ?: run {
++                sendCredentialItemNotFoundError()
++                return@launch
++            }
++            val app = LinkedLoginApp.fromPackage(request.callingAppInfo.packageName)
++            if (app != null) {
++                val option = request.option
++                val allowed = option != null && (option.allowedUserIds.isEmpty() ||
++                    selectedCipher.login?.username in option.allowedUserIds)
++                if (!allowed || request.cipherId != selectedCipher.id ||
++                    !cipherMatchingManager.permitsLinkedLogin(
++                        app.appUri,
++                        selectedCipher,
++                        request.callingAppInfo,
++                    ) || request.userId != authRepository.activeUserId ||
++                    !vaultRepository.isVaultUnlocked(request.userId)
++                ) {
++                    sendCredentialItemNotFoundError()
++                    return@launch
++                }
++            }
++
+             val event = selectedCipher
+                 .login
+                 ?.let { credential ->
+@@ -2863,6 +2886,8 @@ class VaultItemListingViewModel @AssistedInject constructor(
+                             successes = cipherMatchingManager.filterCiphersForMatches(
+                                 cipherListViews = vaultData.decryptCipherListResult.successes,
+                                 matchUri = matchUri,
++                                includeLinkedWebsites = LinkedLoginApp.fromUri(matchUri) == null ||
++                                    autofillSelectionData.framework == AutofillSelectionData.Framework.AUTOFILL,
+                             ),
+                             failures = emptyList(),
+                         ),
+@@ -2901,6 +2926,8 @@ class VaultItemListingViewModel @AssistedInject constructor(
+                     successes = cipherMatchingManager.filterCiphersForMatches(
+                         cipherListViews = vaultData.decryptCipherListResult.successes,
+                         matchUri = matchUri,
++                        // Only password retrieval can use the website delegation.
++                        includeLinkedWebsites = LinkedLoginApp.fromUri(matchUri) == null,
+                     ),
+                     failures = emptyList(),
+                 ),
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerTest.kt
+index 48fbd6f75..705621c7a 100644
+--- a/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerTest.kt
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/manager/AutofillCompletionManagerTest.kt
+@@ -9,6 +9,7 @@ import com.bitwarden.core.data.manager.dispatcher.FakeDispatcherManager
+ import com.bitwarden.vault.CipherView
+ import com.x8bit.bitwarden.data.autofill.builder.FilledDataBuilder
+ import com.x8bit.bitwarden.data.autofill.model.AutofillAppInfo
++import com.x8bit.bitwarden.data.autofill.model.AutofillPartition
+ import com.x8bit.bitwarden.data.autofill.model.AutofillRequest
+ import com.x8bit.bitwarden.data.autofill.model.FilledData
+ import com.x8bit.bitwarden.data.autofill.model.FilledPartition
+@@ -17,6 +18,7 @@ import com.x8bit.bitwarden.data.autofill.util.buildDataset
+ import com.x8bit.bitwarden.data.autofill.util.createAutofillSelectionResultIntent
+ import com.x8bit.bitwarden.data.autofill.util.getAutofillAssistStructureOrNull
+ import com.x8bit.bitwarden.data.autofill.util.toAutofillAppInfo
++import com.x8bit.bitwarden.data.platform.manager.ciphermatching.CipherMatchingManager
+ import com.x8bit.bitwarden.data.platform.manager.event.OrganizationEventManager
+ import com.x8bit.bitwarden.data.platform.manager.model.OrganizationEvent
+ import io.mockk.coEvery
+@@ -43,12 +45,13 @@ class AutofillCompletionManagerTest {
+     private val assistStructure: AssistStructure = mockk()
+     private val autofillAppInfo: AutofillAppInfo = mockk()
+     private val autofillParser: AutofillParser = mockk()
++    private val matcher = mockk<CipherMatchingManager>()
+     private val cipherView: CipherView = mockk {
+         every { id } returns "cipherId"
+     }
+     private val dataset: Dataset = mockk()
+     private val dispatcherManager = FakeDispatcherManager()
+-    private val fillableRequest: AutofillRequest.Fillable = mockk()
++    private val fillableRequest: AutofillRequest.Fillable = mockk { every { uri } returns null }
+     private val filledDataBuilder: FilledDataBuilder = mockk()
+     private val filledPartition: FilledPartition = mockk()
+     private val mockIntent: Intent = mockk()
+@@ -62,6 +65,7 @@ class AutofillCompletionManagerTest {
+
+     private val autofillCompletionManager: AutofillCompletionManager =
+         AutofillCompletionManagerImpl(
++            cipherMatchingManager = matcher,
+             autofillParser = autofillParser,
+             dispatcherManager = dispatcherManager,
+             filledDataBuilderProvider = { filledDataBuilder },
+@@ -88,6 +92,23 @@ class AutofillCompletionManagerTest {
+         unmockkStatic(Intent::getAutofillAssistStructureOrNull)
+     }
+
++    @Test
++    fun `failed link after unlocking cancels the fill without creating a dataset`() {
++        val uri = "androidapp://com.discord"
++        every { activity.intent } returns mockIntent
++        every { mockIntent.getAutofillAssistStructureOrNull() } returns assistStructure
++        every { autofillParser.parse(autofillAppInfo, assistStructure) } returns fillableRequest
++        every { fillableRequest.uri } returns uri
++        every { fillableRequest.partition } returns AutofillPartition.Login(emptyList())
++        coEvery { matcher.permitsLinkedLogin(uri, cipherView) } returns false
++
++        autofillCompletionManager.completeAutofill(activity, cipherView)
++
++        verify { activity.setResult(Activity.RESULT_CANCELED) }
++        coVerify(exactly = 0) { filledDataBuilder.build(any()) }
++        coVerify(exactly = 0) { totpManager.tryCopyTotpToClipboard(any()) }
++    }
++
+     @Test
+     fun `completeAutofill when there is no Intent present should cancel and finish the Activity`() {
+         every { activity.intent } returns null
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserTests.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserTests.kt
+index 5e7e5fa58..1ca9503be 100644
+--- a/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserTests.kt
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/AutofillParserTests.kt
+@@ -44,7 +44,7 @@ class AutofillParserTests {
+     private lateinit var parser: AutofillParser
+
+     private val autofillAppInfo: AutofillAppInfo = mockk()
+-    private val assistStructure: AssistStructure = mockk()
++    private val assistStructure: AssistStructure = mockk { every { activityComponent } returns null }
+     private val cardAutofillHint = View.AUTOFILL_HINT_CREDIT_CARD_EXPIRATION_YEAR
+     private val cardAutofillId: AutofillId = mockk()
+     private val cardViewNode: AssistStructure.ViewNode = mockk {
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFieldsTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFieldsTest.kt
+new file mode 100644
+index 000000000..dc5d16951
+--- /dev/null
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/parser/NativeLoginFieldsTest.kt
+@@ -0,0 +1,71 @@
++package com.x8bit.bitwarden.data.autofill.parser
++
++import android.app.assist.AssistStructure
++import android.view.View
++import android.view.autofill.AutofillId
++import com.x8bit.bitwarden.data.autofill.model.AutofillView
++import io.mockk.every
++import io.mockk.mockk
++import io.mockk.verify
++import org.junit.jupiter.api.Assertions.assertEquals
++import org.junit.jupiter.api.Assertions.assertTrue
++import org.junit.jupiter.api.Test
++
++class NativeLoginFieldsTest {
++    private fun field(
++        name: String,
++        focused: Boolean = false,
++        visible: Boolean = true,
++        web: Boolean = false,
++        type: Int = View.AUTOFILL_TYPE_TEXT,
++    ): AssistStructure.ViewNode = mockk {
++        every { visibility } returns if (visible) View.VISIBLE else View.INVISIBLE
++        every { isEnabled } returns true
++        every { webDomain } returns if (web) "example.test" else null
++        every { htmlInfo } returns null
++        every { autofillId } returns mockk<AutofillId>()
++        every { autofillType } returns type
++        every { isFocused } returns focused
++        every { inputType } returns 0
++        every { autofillHints } returns arrayOf(name)
++        every { hint } returns null
++        every { childCount } returns 0
++    }
++
++    private fun form(vararg fields: AssistStructure.ViewNode): AssistStructure {
++        val root = field("container", type = View.AUTOFILL_TYPE_NONE)
++        every { root.childCount } returns fields.size
++        fields.forEachIndexed { index, node -> every { root.getChildAt(index) } returns node }
++        return mockk {
++            every { windowNodeCount } returns 1
++            every { getWindowNodeAt(0).rootViewNode } returns root
++        }
++    }
++
++    @Test
++    fun `focused native forms return only username and current password target IDs`() {
++        val user = field("username", true)
++        val password = field("current-password")
++        val views = form(user, password, field("smsOTPCode"), field("newPassword")).nativeLoginFields()
++        assertEquals(listOf(user.autofillId, password.autofillId), views.map { it.data.autofillId })
++        assertTrue(views.first() is AutofillView.Login.Username)
++        assertTrue(views.last() is AutofillView.Login.Password)
++        assertTrue(views.all { it.data.textValue == null })
++        verify(exactly = 0) { user.autofillValue }
++        verify(exactly = 0) { password.text }
++    }
++
++    @Test
++    fun `two step and virtual text sign ins work but ambiguous and unsupported surfaces do not`() {
++        assertEquals(1, form(field("emailAddress", true)).nativeLoginFields().size)
++        assertEquals(1, form(field("password", true)).nativeLoginFields().size)
++        assertTrue(form(field("password")).nativeLoginFields().isEmpty())
++        assertTrue(form(field("password", true), field("password")).nativeLoginFields().isEmpty())
++        assertTrue(form(field("username", true), field("password", true)).nativeLoginFields().isEmpty())
++        assertTrue(form(field("username", true, visible = false)).nativeLoginFields().isEmpty())
++        assertTrue(form(field("username", true, web = true)).nativeLoginFields().isEmpty())
++        assertTrue(form(field("password", true, type = View.AUTOFILL_TYPE_NONE)).nativeLoginFields().isEmpty())
++        assertTrue(form(field("chat", true), field("password")).nativeLoginFields().isEmpty())
++        assertTrue(form(field("one-time-code", true)).nativeLoginFields().isEmpty())
++    }
++}
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensionsTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensionsTest.kt
+index d778b1dff..36c2b5aaa 100644
+--- a/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensionsTest.kt
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/autofill/util/ViewNodeExtensionsTest.kt
+@@ -458,6 +458,22 @@ class ViewNodeExtensionsTest {
+         assertEquals(expected, actual)
+     }
+
++    @Test
++    fun `virtual sign in controls recognize current password and username or email`() {
++        for (hint in listOf("current-password", "currentPassword", "usernameOrEmail")) {
++            every { viewNode.autofillHints } returns arrayOf(hint)
++            val actual = viewNode.toAutofillView(
++                parentWebsite = null,
++                isIdentityAutofillEnabled = true,
++            )
++            if (hint == "usernameOrEmail") {
++                assertEquals(AutofillView.Login.Username(autofillViewData), actual)
++            } else {
++                assertEquals(AutofillView.Login.Password(autofillViewData), actual)
++            }
++        }
++    }
++
+     @Suppress("MaxLineLength")
+     @Test
+     fun `toAutofillView should return AutofillView Login Password when autofillHints match`() {
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderTest.kt
+index f023706b7..56d1dcc0d 100644
+--- a/app/src/test/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderTest.kt
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/credentials/builder/CredentialEntryBuilderTest.kt
+@@ -55,7 +55,9 @@ class CredentialEntryBuilderTest {
+     }
+     private val mockAuthRepository = mockk<AuthRepository>()
+     private val mockBeginGetPublicKeyOption = mockk<BeginGetPublicKeyCredentialOption>()
+-    private val mockBeginGetPasswordOption = mockk<BeginGetPasswordOption>()
++    private val mockBeginGetPasswordOption = mockk<BeginGetPasswordOption> {
++        every { allowedUserIds } returns emptySet()
++    }
+     private val credentialEntryBuilder = CredentialEntryBuilderImpl(
+         context = mockContext,
+         pendingIntentManager = mockPendingIntentManager,
+@@ -318,10 +320,27 @@ class CredentialEntryBuilderTest {
+                     isUserVerified = false,
+                 )
+
++                anyConstructed<PasswordCredentialEntry.Builder>().setAutoSelectAllowed(false)
+                 anyConstructed<PasswordCredentialEntry.Builder>().setIcon(mockIcon)
+             }
+         }
+
++    @Test
++    fun `password options cannot offer a username outside the requested set`() = runTest {
++        every { mockBeginGetPasswordOption.allowedUserIds } returns setOf("other@example.test")
++        val item = createMockCipherListView(
++            number = 1,
++            type = CipherListViewType.Login(createMockLoginListView(number = 1, hasFido2 = false)),
++        )
++        val result = credentialEntryBuilder.buildPasswordCredentialEntries(
++            userId = "userId",
++            cipherListViews = listOf(item),
++            beginGetPasswordCredentialOptions = listOf(mockBeginGetPasswordOption),
++            isUserVerified = false,
++        )
++        assertTrue(result.isEmpty())
++    }
++
+     @Test
+     fun `buildPasswordCredentialEntries should set biometric prompt data correctly`() = runTest {
+         mockkStatic(::isBuildVersionAtLeast)
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifierTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifierTest.kt
+new file mode 100644
+index 000000000..f6901619e
+--- /dev/null
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/AppLoginVerifierTest.kt
+@@ -0,0 +1,75 @@
++package com.x8bit.bitwarden.data.platform.manager.ciphermatching
++
++import androidx.credentials.provider.CallingAppInfo
++import com.bitwarden.network.model.DigitalAssetLinkCheckResponseJson
++import com.bitwarden.network.service.DigitalAssetLinkService
++import com.x8bit.bitwarden.data.platform.util.getSignatureFingerprintAsHexString
++import io.mockk.coEvery
++import io.mockk.coVerify
++import io.mockk.every
++import io.mockk.mockk
++import io.mockk.mockkStatic
++import io.mockk.unmockkStatic
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.test.runTest
++import org.junit.jupiter.api.Assertions.assertFalse
++import org.junit.jupiter.api.Assertions.assertTrue
++import org.junit.jupiter.api.Test
++
++class AppLoginVerifierTest {
++    private val service = mockk<DigitalAssetLinkService>()
++    private val verifier = AppLoginVerifier(mockk(), service, mockk())
++    private val signer = List(32) { "AA" }.joinToString(":")
++    private val app = LinkedLoginApp.BILLBOSS
++
++    @Test
++    fun `only the exact credential delegation qualifies and timeout fails closed`() = runTest {
++        val response = DigitalAssetLinkCheckResponseJson(true, null, null)
++        coEvery {
++            service.checkDigitalAssetLinksRelations(
++                "https://billboss.coal.marketing",
++                "com.billboss.app",
++                signer,
++                listOf("delegate_permission/common.get_login_creds"),
++            )
++        } returnsMany listOf(
++            Result.success(response),
++            Result.success(response.copy(linked = false)),
++            Result.failure(IllegalStateException()),
++        )
++        assertTrue(verifier.verifySigner(app, signer, null))
++        assertFalse(verifier.verifySigner(app, signer, null))
++        assertFalse(verifier.verifySigner(app, signer, null))
++        coEvery { service.checkDigitalAssetLinksRelations(any(), any(), any(), any()) } coAnswers {
++            delay(5_000)
++            Result.success(response)
++        }
++        assertFalse(verifier.verifySigner(app, signer, null))
++    }
++
++    @Test
++    fun `mismatched and origin-bearing callers never trigger a lookup`() = runTest {
++        mockkStatic(CallingAppInfo::getSignatureFingerprintAsHexString)
++        try {
++            val caller = mockk<CallingAppInfo>()
++            every { caller.packageName } returns app.packageName
++            every { caller.isOriginPopulated() } returns true
++            assertFalse(verifier.verifySigner(app, signer, caller))
++            every { caller.isOriginPopulated() } returns false
++            every { caller.getSignatureFingerprintAsHexString() } returns "different"
++            assertFalse(verifier.verifySigner(app, signer, caller))
++            every { caller.packageName } returns "com.example.impostor"
++            assertFalse(verifier.verifySigner(app, signer, caller))
++            assertFalse(verifier.verifySigner(app, "", null))
++            coVerify(exactly = 0) { service.checkDigitalAssetLinksRelations(any(), any(), any(), any()) }
++            every { caller.packageName } returns app.packageName
++            every { caller.getSignatureFingerprintAsHexString() } returns signer
++            coEvery {
++                service.checkDigitalAssetLinksRelations(any(), any(), signer, any())
++            } returns Result.success(DigitalAssetLinkCheckResponseJson(true, null, null))
++            assertTrue(verifier.verifySigner(app, signer, caller))
++        } finally {
++            unmockkStatic(CallingAppInfo::getSignatureFingerprintAsHexString)
++        }
++    }
++}
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerTest.kt
+index 86c328e02..7558832b0 100644
+--- a/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerTest.kt
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/CipherMatchingManagerTest.kt
+@@ -1,10 +1,13 @@
+ package com.x8bit.bitwarden.data.platform.manager.ciphermatching
+
++import androidx.credentials.provider.CallingAppInfo
+ import com.bitwarden.core.data.repository.model.DataState
+ import com.bitwarden.vault.CipherListView
+ import com.bitwarden.vault.CipherListViewType
++import com.bitwarden.vault.CipherView
+ import com.bitwarden.vault.LoginListView
+ import com.bitwarden.vault.LoginUriView
++import com.bitwarden.vault.LoginView
+ import com.bitwarden.vault.UriMatchType
+ import com.x8bit.bitwarden.data.autofill.util.login
+ import com.x8bit.bitwarden.data.platform.manager.ResourceCacheManager
+@@ -17,6 +20,7 @@ import com.x8bit.bitwarden.data.platform.util.hasPort
+ import com.x8bit.bitwarden.data.platform.util.isAndroidApp
+ import com.x8bit.bitwarden.data.vault.repository.VaultRepository
+ import com.x8bit.bitwarden.data.vault.repository.model.DomainsData
++import io.mockk.coEvery
+ import io.mockk.every
+ import io.mockk.mockk
+ import io.mockk.mockkStatic
+@@ -37,6 +41,7 @@ class CipherMatchingManagerTest {
+     private lateinit var cipherMatchingManager: CipherMatchingManager
+
+     // Setup dependencies
++    private val verifier = mockk<AppLoginVerifier>()
+     private val resourceCacheManager: ResourceCacheManager = mockk()
+     private val settingsRepository: SettingsRepository = mockk {
+         every { defaultUriMatchType } returns DEFAULT_URI_MATCH_TYPE
+@@ -194,6 +199,7 @@ class CipherMatchingManagerTest {
+             String::getWebHostFromAndroidUriOrNull,
+         )
+         cipherMatchingManager = CipherMatchingManagerImpl(
++            appLoginVerifier = verifier,
+             resourceCacheManager = resourceCacheManager,
+             settingsRepository = settingsRepository,
+             vaultRepository = vaultRepository,
+@@ -209,6 +215,54 @@ class CipherMatchingManagerTest {
+         )
+     }
+
++    @Test
++    fun `verified package filters strictly and rechecks the caller on selection`() = runTest {
++        val app = LinkedLoginApp.BILLBOSS
++        val caller = mockk<CallingAppInfo>()
++        val link = LoginUriView(app.origin + "/login", null, null)
++        val details = mockk<LoginView> { every { uris } returns listOf(link) }
++        val selected = mockk<CipherView> {
++            every { archivedDate } returns null
++            every { deletedDate } returns null
++            every { login } returns details
++        }
++        every { settingsRepository.blockedAutofillUris } returns emptyList()
++        coEvery { verifier.verify(app, caller) } returnsMany listOf(true, false, false, true)
++        val items = listOf(linkedItem(link), linkedItem(link.copy(uri = "https://coal.marketing")))
++        assertEquals(
++            listOf(items.first()),
++            cipherMatchingManager.filterCiphersForMatches(items, app.appUri, caller),
++        )
++        assertFalse(cipherMatchingManager.permitsLinkedLogin(app.appUri, selected, caller))
++        assertTrue(cipherMatchingManager.filterCiphersForMatches(items, app.appUri, caller).isEmpty())
++        assertTrue(cipherMatchingManager.permitsLinkedLogin(app.appUri, selected, caller))
++        every { settingsRepository.blockedAutofillUris } returns listOf(app.origin)
++        assertFalse(cipherMatchingManager.permitsLinkedLogin(app.appUri, selected, caller))
++    }
++
++    @Test
++    fun `a different app cannot inherit a protected site via equivalent domains`() = runTest {
++        val uri = "androidapp://marketing.coal.billboss"
++        val app = LinkedLoginApp.BILLBOSS
++        every { uri.isAndroidApp() } returns true
++        every { uri.getDomainOrNull(resourceCacheManager) } returns app.host
++        every { uri.getWebHostFromAndroidUriOrNull() } returns app.host
++        mutableDomainsStateFlow.value = DataState.Loaded(
++            DOMAINS_DATA.copy(equivalentDomains = listOf(listOf(uri, app.origin))),
++        )
++        val item = linkedItem(LoginUriView(app.origin, null, null))
++        assertTrue(cipherMatchingManager.filterCiphersForMatches(listOf(item), uri).isEmpty())
++    }
++
++    private fun linkedItem(link: LoginUriView): CipherListView {
++        val details = mockk<LoginListView> { every { uris } returns listOf(link) }
++        return mockk {
++            every { type } returns CipherListViewType.Login(details)
++            every { archivedDate } returns null
++            every { deletedDate } returns null
++        }
++    }
++
+     @Test
+     fun `filterCiphersForMatches should return an empty list when retrieving domains times out`() =
+         runTest {
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginAppTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginAppTest.kt
+new file mode 100644
+index 000000000..b7a26b8cc
+--- /dev/null
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/data/platform/manager/ciphermatching/LinkedLoginAppTest.kt
+@@ -0,0 +1,58 @@
++package com.x8bit.bitwarden.data.platform.manager.ciphermatching
++
++import com.bitwarden.vault.LoginUriView
++import com.bitwarden.vault.UriMatchType
++import org.junit.jupiter.api.Assertions.assertFalse
++import org.junit.jupiter.api.Assertions.assertNull
++import org.junit.jupiter.api.Assertions.assertTrue
++import org.junit.jupiter.api.Test
++
++class LinkedLoginAppTest {
++    private val app = LinkedLoginApp.BILLBOSS
++
++    @Test
++    fun `only exact apps and origins`() {
++        assertTrue(LinkedLoginApp.fromPackage("com.discord") == LinkedLoginApp.DISCORD)
++        assertTrue(LinkedLoginApp.fromUri("androidapp://com.billboss.app") == app)
++        assertNull(LinkedLoginApp.fromUri("androidapp://com.billboss.app.evil"))
++        assertNull(LinkedLoginApp.fromPackage("com.discord.beta"))
++        assertNull(LinkedLoginApp.fromPackage("marketing.coal.billboss"))
++        assertNull(LinkedLoginApp.fromPackage(null))
++        listOf(
++            "http://billboss.coal.marketing", "https://coal.marketing",
++            "https://other.coal.marketing", "https://login.billboss.coal.marketing",
++            "https://billboss.coal.marketing.example.test", "https://billboss.coal.marketing:444",
++            "https://example.test@billboss.coal.marketing", "https://billboss.coal.marketing@evil.test",
++            "https://billboss.coal.marketing.", "https://billboss.coal.marketing%2Fevil.test",
++            "https://example.test/?site=billboss.coal.marketing", "https://discord.com",
++            "androidapp://com.billboss.app", "", " https://billboss.coal.marketing",
++        ).forEach { assertFalse(app.ownsWebsite(it), it) }
++        assertFalse(LinkedLoginApp.DISCORD.ownsWebsite("https://discord.gg"))
++        assertFalse(LinkedLoginApp.DISCORD.ownsWebsite("https://discordapp.com"))
++    }
++
++    @Test
++    fun `a saved website works without adding an app URI or expanding match rules`() {
++        val link = LoginUriView("https://BILLBOSS.coal.marketing:443/login", null, null)
++        assertTrue(app.matches(listOf(link), UriMatchType.DOMAIN))
++        assertTrue(app.matches(listOf(link), UriMatchType.HOST))
++        assertFalse(app.matches(listOf(link), UriMatchType.HOST, includeWebsites = false))
++        assertTrue(app.matches(listOf(link.copy(uri = app.host)), UriMatchType.DOMAIN))
++        assertTrue(LinkedLoginApp.DISCORD.ownsWebsite("https://discord.com/login"))
++        assertFalse(app.matches(listOf(link), UriMatchType.NEVER))
++        assertFalse(app.matches(listOf(link.copy(match = UriMatchType.NEVER)), UriMatchType.DOMAIN))
++        assertFalse(app.matches(listOf(link), UriMatchType.REGULAR_EXPRESSION))
++        assertFalse(app.matches(listOf(link), UriMatchType.STARTS_WITH))
++        assertFalse(app.matches(listOf(link), UriMatchType.EXACT))
++        assertTrue(app.matches(listOf(link.copy(uri = app.appUri)), UriMatchType.EXACT))
++        assertFalse(app.matches(null, UriMatchType.DOMAIN))
++    }
++
++    @Test
++    fun `blocks on either side take precedence`() {
++        listOf(app.host, app.packageName, app.origin, app.appUri).forEach {
++            assertTrue(app.isBlocked(listOf(it)))
++        }
++        assertFalse(app.isBlocked(listOf("https://example.test")))
++    }
++}
+diff --git a/app/src/test/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModelTest.kt b/app/src/test/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModelTest.kt
+index 9500d70ee..1bfaf706e 100644
+--- a/app/src/test/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModelTest.kt
++++ b/app/src/test/kotlin/com/x8bit/bitwarden/ui/vault/feature/itemlisting/VaultItemListingViewModelTest.kt
+@@ -42,6 +42,7 @@ import com.bitwarden.vault.CipherListView
+ import com.bitwarden.vault.CipherListViewType
+ import com.bitwarden.vault.CipherRepromptType
+ import com.bitwarden.vault.CipherType
++import com.bitwarden.vault.CipherView
+ import com.x8bit.bitwarden.data.auth.datasource.disk.model.OnboardingStatus
+ import com.x8bit.bitwarden.data.auth.repository.AuthRepository
+ import com.x8bit.bitwarden.data.auth.repository.model.LogoutReason
+@@ -168,7 +169,15 @@ class VaultItemListingViewModelTest : BaseViewModelTest() {
+         override suspend fun filterCiphersForMatches(
+             cipherListViews: List<CipherListView>,
+             matchUri: String,
++            caller: CallingAppInfo?,
++            includeLinkedWebsites: Boolean,
+         ): List<CipherListView> = mockFilteredCiphers ?: cipherListViews
++
++        override suspend fun permitsLinkedLogin(
++            matchUri: String,
++            cipher: CipherView,
++            caller: CallingAppInfo?,
++        ): Boolean = false
+     }
+
+     private val clock: Clock = Clock.fixed(
+diff --git a/vault/AUTOFILL.md b/vault/AUTOFILL.md
+new file mode 100644
+index 000000000..d13eb12f0
+--- /dev/null
++++ b/vault/AUTOFILL.md
+@@ -0,0 +1,62 @@
++# Native login suggestions on Android
++
++Enable Taviri as an Android autofill service. On Android 14 and later, also enable
++Taviri in the system password and passkey providers if the app uses Credential Manager.
++Focus the username or password field or open the app's sign-in sheet, then select an account.
++Unlock Taviri or confirm again when asked. Android controls which fields are available.
++Removing Taviri in system settings turns off the corresponding integration.
++
++## Existing website logins
++
++| Android package | Exact website |
++| --- | --- |
++| `com.billboss.app` | [billboss.coal.marketing](https://billboss.coal.marketing/.well-known/assetlinks.json) |
++| `com.discord` | [discord.com](https://discord.com/.well-known/assetlinks.json) |
++
++No item migration is required. A website entry with Domain or Host matching must have the
++exact HTTPS hostname above. A bare host implies HTTPS. Paths and the default HTTPS port
++are accepted. Parent domains, siblings, other ports and equivalent domains do not qualify.
++Exact and Starts with rules require the literal app URI. Never and regular expressions
++cannot grant this association. A block for either side wins.
++
++For these packages, Android supplies the activity owner or credential caller. Taviri reads
++the installed package's single current signing certificate. A Credential Manager caller
++must also present the same signer and no separate origin. The existing Digital Asset Links
++client sends the public HTTPS origin, package, certificate fingerprint and
++`delegate_permission/common.get_login_creds` to Google's verification endpoint. This
++exposes which of these apps is being checked. No vault fields or saved URLs go into that
++request. The lookup is limited to 1.5 seconds and fails closed. An app-link navigation
++declaration alone cannot authorize a password. Passkeys keep their own origin checks.
++
++The linked native form path uses only visible, enabled text controls in a single focused
++window. It skips web content, excludes new-password and one-time-code hints, and rejects
++ambiguous targets. It offers no save prompt or custom-field fill. Android password entries
++require a selection even when only one matches. Searching or unlocking through Taviri
++triggers another check before returning a linked login. Accessibility and credential
++creation do not gain website suggestions from this mapping.
++
++Other apps and games can use the existing Android mechanisms if they expose real or
++virtual autofill fields. For example, a test game can have a login saved for its explicit
++`androidapp://` URI. No game is linked to a website by this change. A custom canvas or
++protected field has no supported target.
++
++## Verification
++
++Run the following from the configured Android checkout with the local SDK available.
++
++```sh
++./gradlew :app:testFdroidDebugUnitTest \
++  --tests '*LinkedLoginAppTest' --tests '*AppLoginVerifierTest' \
++  --tests '*CipherMatchingManagerTest' --tests '*NativeLoginFieldsTest' \
++  --tests '*AutofillParserTests' --tests '*ViewNodeExtensionsTest' \
++  --tests '*CredentialEntryBuilderTest' --tests '*BitwardenCredentialManagerTest' \
++  --tests '*AutofillCompletionManagerTest' --tests '*SaveInfoBuilderTest' \
++  --tests '*VaultItemListingViewModelTest'
++```
++
++On an authorized test device, use only a disposable test vault and synthetic accounts.
++Check both package signatures against the published delegations. Exercise a website-only
++item, a blocked host, a wrong signer, an offline lookup, two accounts, lock and unlock,
++cancellation, reprompt and a mixed passkey/password request. Verify a game with exposed
++fields and one with no eligible field. Never submit the form. Record outcomes without
++account values, screenshots, device identifiers or signing material.
