@@ -1,0 +1,4 @@
+interface:
+  display_name: "Taviri AutoFill"
+  short_description: "Hand login prompts to the system password picker"
+  default_prompt: "Use $taviri-autofill to help me choose a login through Taviri in this app."

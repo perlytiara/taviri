@@ -37,7 +37,7 @@ upstream file touched.
 
 The fork's job is to run next to an installed Bitwarden without sharing anything with it.
 
-- Own bundle id, data folder, keychain items, URL scheme, IPC socket folder (no shared App Group)
+- Own bundle id, data folder, keychain items, URL scheme, IPC socket folder (no group shared with Bitwarden)
   and SSH agent socket, so neither app can read the other's state or answer the other's links.
 - Own native-messaging host whose manifest allows only Taviri's extension ids; Bitwarden's
   manifests are never written or removed. DuckDuckGo integration is off because it only knows
@@ -51,9 +51,18 @@ The fork's job is to run next to an installed Bitwarden without sharing anything
   (`clients/desktop/signing/make-signing-identity.sh`), so that the app's designated requirement
   stays the same across rebuilds and the keychain keeps trusting it.
 
+The optional [native password provider](native-autofill.md) requires a separately
+provisioned build. Its host, extension and relay use a private Taviri app group.
+The extension accepts a single service from macOS and requires a user selection.
+Peer signatures, short-lived choices, vault status and item confirmation gate delivery.
+
 ## Android app
 
-- Own package id, label and icon; the F-Droid flavour, so no Google services and no push relay.
+- Own package id, label and icon. The F-Droid build has no Google Play services or push relay.
+- [Native website matching](native-autofill.md) checks a fixed public origin, package name,
+  current certificate fingerprint and credential relation using Google's Digital Asset Links
+  HTTPS service. The lookup discloses the app being checked. It sends no vault item data.
+  Linked native login forms exclude save prompts and custom fields.
 - While no server is configured (a placeholder host under `.invalid`, which cannot exist), the
   login and registration screens say "No server yet" before a password is typed, and nothing is
   sent anywhere.

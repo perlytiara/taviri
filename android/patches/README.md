@@ -9,3 +9,4 @@ Apply in order with `git am` on top of upstream commit `6366dd5b848eeef3206501d4
 | [0002](0002-Vault-fork-the-app-is-named-Taviri.patch) | Vault fork: the app is named Taviri | 77 |
 | [0003](0003-Vault-fork-icon-logos-and-colour-come-from-the-Tavir.patch) | Vault fork: icon, logos and colour come from the Taviri brand kit | 23 |
 | [0004](0004-Vault-fork-say-No-server-yet-instead-of-a-generic-er.patch) | Vault fork: say "No server yet" instead of a generic error | 13 |
+| [0005](0005-verified-native-logins.patch) | Verify native app login requests for saved website accounts | 25 |

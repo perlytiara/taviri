@@ -22,6 +22,9 @@ Bitwarden, Inc. or the Vaultwarden project (see [NOTICE.md](NOTICE.md)).
 > fake data. The server stack was rehearsed end to end on an arm64 Linux machine; it has not run
 > on a Raspberry Pi yet.
 
+See [native login support](docs/native-autofill.md) for the Android and macOS
+source additions, platform requirements and outstanding device tests.
+
 ## What is here
 
 | Folder | Contents | Applies to | Licence |
