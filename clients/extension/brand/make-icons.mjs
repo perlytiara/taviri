@@ -3,7 +3,7 @@
 // locked states) and writes it into the fork's brand folder
 // (apps/browser/webpack/smartfill-brand/images). Rebuild afterwards.
 //
-//   node brand/make-icons.mjs                      placeholder: the first letter of the name on a tile
+//   node brand/make-icons.mjs                      uses the shared Taviri kit when present
 //   node brand/make-icons.mjs --mark mark.svg      a square SVG mark from the brand kit
 //       [--gray mark-gray.svg] [--locked mark-locked.svg]   optional ready-made state variants
 //       [--color "#047B62"]                        tile colour of the placeholder
@@ -15,6 +15,7 @@ import path from "node:path";
 
 import { chromeForTesting, CLIENTS_DIR } from "../test/e2e-lib.mjs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(path.join(CLIENTS_DIR, "node_modules", "playwright"));
@@ -53,7 +54,8 @@ const lockBadge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"
 </svg>`;
 
 function variants() {
-  const mark = option("mark");
+  const kit = fileURLToPath(new URL("../../../brand/icon.svg", import.meta.url));
+  const mark = option("mark") || (fs.existsSync(kit) && !option("color") ? kit : undefined);
   if (!mark) {
     return {
       "": { svg: placeholderMark(color) },

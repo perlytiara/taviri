@@ -1,0 +1,1628 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Taviri <taviri@localhost>
+Date: Sat, 12 Dec 2026 08:29:38 +0100
+Subject: [PATCH] Taviri T key, grouped navigation and shared desktop and
+ extension styles
+
+Share the new in-window logo and palette across the branded builds. Put folders before vault status, group tools and management, show the result count, and keep search and selected filters visible. Keep the existing red item symbols and locked toolbar states. The field badge changes are static artwork only.
+
+diff --git a/apps/browser/SMARTFILL.md b/apps/browser/SMARTFILL.md
+index ded28a3..3185097 100644
+--- a/apps/browser/SMARTFILL.md
++++ b/apps/browser/SMARTFILL.md
+@@ -24,7 +24,7 @@ and every change there is marked with a `Smartfill fork:` comment.
+ | `src/autofill/services/insert-autofill-content.service.ts`                                                                                                | Drop-downs take the option whose value or text matches; `oui` / `on` tick a checkbox; a public fill-one-element method.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+ | `src/autofill/services/collect-autofill-content.service.ts`                                                                                               | Collects the text of `aria-labelledby` targets as a label.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+ | `src/background/main.background.ts`                                                                                                                       | Creates and starts the recipe background.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+-| `webpack/manifest.js`, `webpack.base.js`, `webpack/smartfill-brand/`, `tsconfig.build.json`                                                               | The build goes by its own name (`smartfill-brand/brand.json`, "Taviri") and look: the brand kit's logo, icons and colour. Bitwarden's logo, app icon and shield modules are swapped for `src/autofill/smartfill/brand/`; every saturated blue in stylesheets and UI scripts is rotated to the brand hue (`recolor.js`); "Bitwarden" becomes the name in all locales and page titles, except the copyright, Bitwarden's servers, products and plans, and texts that link to Bitwarden. It carries `LICENSE_GPL.txt` and `NOTICE.txt`. `SMARTFILL_BRANDING=off` builds with upstream's name and look. |
++| `webpack/manifest.js`, `webpack.base.js`, `webpack/smartfill-brand/`, `tsconfig.build.json`                                                               | The build goes by its own name (`smartfill-brand/brand.json`, "Taviri") and look: the brand kit's logo, icons and colour. The popup uses the T key, wordmark and styles in `libs/taviri/`. Static in-page artwork lives under `src/autofill/smartfill/brand/`; every saturated blue in stylesheets and UI scripts is rotated to the brand hue (`recolor.js`); "Bitwarden" becomes the name in all locales and page titles, except the copyright, Bitwarden's servers, products and plans, and texts that link to Bitwarden. It carries `LICENSE_GPL.txt` and `NOTICE.txt`. `SMARTFILL_BRANDING=off` builds with upstream's name and look. |
+ | `src/autofill/utils/svg-icons.ts`                                                                                                                         | The button in login fields shows the brand's mark in a branded build.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+ | `src/autofill/smartfill/smartfill-native-host.ts`, `src/background/nativeMessaging.background.ts`, `src/platform/ipc/transports/desktop-ipc.transport.ts` | Desktop unlock connects to the Taviri desktop app's native-messaging host (`nativeMessagingHost` in `smartfill-brand/brand.json`, `io.github.perlytiara.taviri`), never to the official Bitwarden app.                                                                                                                                                                                                                                                                                                                                                                                              |
+ | `libs/common/src/vault/icon/taviri-item-icon.ts`, `taviri-fields.ts`, `taviri-icon-pack.ts` (generated), `build-cipher-icon.ts`                           | Item icons: a text custom field `taviri:icon` picks an icon from the Taviri pack (the owner's app family style, PNG data URLs shipped in the app), a website to borrow its icon, or `none`. A branded build gives items without a website icon their type's pack icon and offers it as `fallbackImage` for website icons.                                                                                                                                                                                                                                                                           |
+diff --git a/apps/browser/src/autofill/smartfill/brand/brand-content-shield.ts b/apps/browser/src/autofill/smartfill/brand/brand-content-shield.ts
+index 4df94cc..221c20c 100644
+--- a/apps/browser/src/autofill/smartfill/brand/brand-content-shield.ts
++++ b/apps/browser/src/autofill/smartfill/brand/brand-content-shield.ts
+@@ -1,9 +1,4 @@
+-/**
+- * Taviri fork — drawn from the brand kit (`brand/` in the Taviri repository, placeholder artwork until the
+- * owner approves it). Used instead of Bitwarden's artwork when the build is branded: webpack swaps
+- * the module in (see `webpack/smartfill-brand`). Colours come from the theme, which the build
+- * recolours from Bitwarden blue to the brand colour.
+- */
++/** Taviri T key. Preserve the existing locked badge and theme colours. */
+ import { css } from "@emotion/css";
+ import { html } from "lit";
+ 
+@@ -25,7 +20,7 @@ export function Shield({ ariaHidden = true, color, theme }: IconProps) {
+         class=${css(buildIconColorRule(shapeColor, ruleNames.fill))}
+         fill-rule="evenodd"
+         clip-rule="evenodd"
+-        d="M15 0h34a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0ZM27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"
++        d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0ZM21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"
+       />
+     </svg>
+   `;
+diff --git a/apps/browser/src/autofill/smartfill/brand/brand-field-icons.ts b/apps/browser/src/autofill/smartfill/brand/brand-field-icons.ts
+index f3b8ff6..72b8ade 100644
+--- a/apps/browser/src/autofill/smartfill/brand/brand-field-icons.ts
++++ b/apps/browser/src/autofill/smartfill/brand/brand-field-icons.ts
+@@ -1,14 +1,8 @@
+-/**
+- * Taviri fork — drawn from the brand kit (`brand/` in the Taviri repository, placeholder artwork until the
+- * owner approves it). Used instead of Bitwarden's artwork when the build is branded: `svg-icons.ts`
+- * picks these. Colours come from the theme, which the build
+- * recolours from Bitwarden blue to the brand colour.
+- */
+-
++/** Taviri T key. Preserve the existing locked badge and theme colours. */
+ /** The button in login fields (in place of the shield). */
+ export const smartfillLogoIcon =
+-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 64 64" fill="none"><path fill="#047B62" fill-rule="evenodd" clip-rule="evenodd" d="M15 0h34a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0ZM27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"/></svg>';
++  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 64 64" fill="none"><path fill="#006957" fill-rule="evenodd" clip-rule="evenodd" d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0ZM21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></svg>';
+ 
+ /** The same button while the vault is locked: the mark with Bitwarden's padlock badge. */
+ export const smartfillLogoLockedIcon =
+-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><g transform="scale(0.21875)"><path fill="#047B62" fill-rule="evenodd" clip-rule="evenodd" d="M15 0h34a15 15 0 0 1 15 15v34a15 15 0 0 1-15 15H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0ZM27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"/></g><circle cx="12.889" cy="12.889" r="4.889" fill="#F8F9FA"/><path fill="#555" d="M11.26 11.717h2.37v-.848c0-.313-.116-.58-.348-.8a1.17 1.17 0 0 0-.838-.332c-.327 0-.606.11-.838.332a1.066 1.066 0 0 0-.347.8v.848Zm3.851.424v2.546a.4.4 0 0 1-.13.3.44.44 0 0 1-.314.124h-4.445a.44.44 0 0 1-.315-.124.4.4 0 0 1-.13-.3V12.14a.4.4 0 0 1 .13-.3.44.44 0 0 1 .315-.124h.148v-.848c0-.542.204-1.008.612-1.397a2.044 2.044 0 0 1 1.462-.583c.568 0 1.056.194 1.463.583.408.39.611.855.611 1.397v.848h.149a.44.44 0 0 1 .315.124.4.4 0 0 1 .13.3Z"/></svg>';
++  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><g transform="scale(0.21875)"><path fill="#006957" fill-rule="evenodd" clip-rule="evenodd" d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0ZM21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></g><circle cx="12.889" cy="12.889" r="4.889" fill="#F8F9FA"/><path fill="#555" d="M11.26 11.717h2.37v-.848c0-.313-.116-.58-.348-.8a1.17 1.17 0 0 0-.838-.332c-.327 0-.606.11-.838.332a1.066 1.066 0 0 0-.347.8v.848Zm3.851.424v2.546a.4.4 0 0 1-.13.3.44.44 0 0 1-.314.124h-4.445a.44.44 0 0 1-.315-.124.4.4 0 0 1-.13-.3V12.14a.4.4 0 0 1 .13-.3.44.44 0 0 1 .315-.124h.148v-.848c0-.542.204-1.008.612-1.397a2.044 2.044 0 0 1 1.462-.583c.568 0 1.056.194 1.463.583.408.39.611.855.611 1.397v.848h.149a.44.44 0 0 1 .315.124.4.4 0 0 1 .13.3Z"/></svg>';
+diff --git a/apps/browser/src/vault/popup/components/vault/vault-header/vault-header.component.html b/apps/browser/src/vault/popup/components/vault/vault-header/vault-header.component.html
+index 073210c..6be42a2 100644
+--- a/apps/browser/src/vault/popup/components/vault/vault-header/vault-header.component.html
++++ b/apps/browser/src/vault/popup/components/vault/vault-header/vault-header.component.html
+@@ -9,6 +9,7 @@
+       [buttonType]="'primaryGhost'"
+       [bitDisclosureTriggerFor]="disclosureRef"
+       [label]="'filterVault' | i18n"
++      [class.tv-filter-active]="((numberOfAppliedFilters$ | async) ?? 0) > 0"
+       aria-describedby="filters-applied"
+     ></button>
+     @if (buttonSupportingText$ | async; as supportingText) {
+diff --git a/apps/browser/src/vault/popup/components/vault/vault.component.html b/apps/browser/src/vault/popup/components/vault/vault.component.html
+index f4a9b76..7845073 100644
+--- a/apps/browser/src/vault/popup/components/vault/vault.component.html
++++ b/apps/browser/src/vault/popup/components/vault/vault.component.html
+@@ -2,12 +2,12 @@
+   [collapseAboveScrollArea]="vfo1Enabled()"
+   [hideOverflow]="showSkeletonsLoaders$ | async"
+ >
+-  <popup-header slot="header" [pageTitle]="pageTitle()">
++  <popup-header slot="header" [pageTitle]="pageTitle()" class="tv-vault-title">
+     @if (vfo1Enabled()) {
+       <app-vault-switcher slot="title-start" [scope]="vaultScope()"></app-vault-switcher>
+     }
+     @if (vfo1Enabled()) {
+-      <span slot="title-end" class="tw-text-sm" data-testid="vault-item-count">
++      <span slot="title-end" class="tv-count tw-text-sm" data-testid="vault-item-count">
+         {{ "itemCount" | i18n: (cipherCount$ | async) ?? 0 }}
+       </span>
+     }
+diff --git a/apps/browser/tsconfig.build.json b/apps/browser/tsconfig.build.json
+index b01434f..dbd5648 100644
+--- a/apps/browser/tsconfig.build.json
++++ b/apps/browser/tsconfig.build.json
+@@ -5,6 +5,7 @@
+     "src/platform/globals.d.ts",
+     "src/popup/polyfills.ts",
+     "src/popup/main.ts",
++    "../../libs/taviri/artwork.ts",
+     "src/autofill/content/trigger-autofill-script-injection.ts",
+     "src/autofill/content/bootstrap-autofill.ts",
+     "src/autofill/content/bootstrap-autofill-overlay.ts",
+diff --git a/apps/browser/webpack.base.js b/apps/browser/webpack.base.js
+index 273dbed..e35a1b8 100644
+--- a/apps/browser/webpack.base.js
++++ b/apps/browser/webpack.base.js
+@@ -305,7 +305,9 @@ module.exports.buildConfig = function buildConfig(params) {
+ 
+     entry: {
+       "popup/polyfills": path.resolve(__dirname, "src/popup/polyfills.ts"),
+-      "popup/main": params.popup.entry,
++      "popup/main": smartfillBrand.brandingEnabled
++        ? [params.popup.entry, path.resolve(__dirname, "../../libs/taviri/ui.css")]
++        : params.popup.entry,
+       "content/trigger-autofill-script-injection": path.resolve(
+         __dirname,
+         "src/autofill/content/trigger-autofill-script-injection.ts",
+diff --git a/apps/browser/webpack/smartfill-brand/brand.json b/apps/browser/webpack/smartfill-brand/brand.json
+index f5932ea..8e4b341 100644
+--- a/apps/browser/webpack/smartfill-brand/brand.json
++++ b/apps/browser/webpack/smartfill-brand/brand.json
+@@ -3,5 +3,5 @@
+   "basedOn": "Bitwarden",
+   "firefoxAddonId": "browser-extension@taviri.invalid",
+   "nativeMessagingHost": "io.github.perlytiara.taviri",
+-  "colour": "#047B62"
++  "colour": "#006957"
+ }
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon128.png b/apps/browser/webpack/smartfill-brand/images/icon128.png
+index 684f38cf236870f1b4bbcc5f17d71db7b7d54a1b..761663735c0afdbba36a199f0e7f25b685daedea 100644
+GIT binary patch
+delta 3030
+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
+Y2bzSW*OFx0_5c6?07*qoM6N<$f-_B|@&Et;
+
+delta 1875
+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
+N002ovPDHLkV1i_sXD0vv
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon128_gray.png b/apps/browser/webpack/smartfill-brand/images/icon128_gray.png
+index 50e7bb2c64e634157dd8e710b385aafb93af1dc0..e220a78f0922a6895e330147806cb79f565eb41c 100644
+GIT binary patch
+delta 3043
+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
+
+delta 1825
+zcmV++2j2MT7q1SGBYy_uNkl<Zc%1B=Pe>eh6vyAp4g|KInjD%0T7?olL|qU{A}zt*
+zMX$oDE8ff@P!JD+9s-4W3BANiDfnkgu8Mah6g2dZ)g=YZA=proi@6l5gzTTbx0zYi
+z)%`y^JMaD82Zo(pXLoeJ-`{(``TgE+bf8Vl&CPY4o}S*$=YR9J@M*VYSvPS1nr+)%
+z_;>}B3*dM3A(zXY;NvlVM{n_^Biw%#jYeNCEiIiu8?eAf;_>)($8qlAFMSvPfB{f^
+z1HaQWey6*cOy*fKnS2L6;fnzhiNqaz7{zTElpxr_ZF6~f`8l*mO9mj}(U}w4+B<_A
+z6`r<Ygr*EIHGegA6;FO2w-Hb}4w_&aw<oKstM8#f8a4p7`tMNqhuV<~7u117O@6{?
+z@JA!>i!^fZ^z`&Bp6CJYI-rCN(qv?CaM0P`-%r*1rn(})<mBXMkx1kR-2EOD4s2z!
+z*~e>ZYyZ_cux139ot^!hLO$+(3knx{u)%&kG&J-gm48Z|RXeb%0jTA>`TiSFxN#G=
+zp8o#+-E=zrvC=_ywNIe1uj2ECv~yE;MJh%Bx5GCE3U_*{bqp^xfP1O;02C3RmIJX^
+z?DgK>-kb8D*%jXK5EN06rZj+8{`v(2VCer*2YKW{n$qZP`RnHl;EwI<@UBouTX*8F
+zh+THT1b--^Dc87Y0CI-T>dA*RE{y`E5nvP)Qz&X(FaTBZfEII@#IURRCj(F!7br&I
+zX<je@)$oC06rSdmTfMspig84v(NTv=w?Q!y(%yFK_7wvm?Wv5Y8x&LNc4);8C`Lls
+zQwq2SijlZW_3SQCjD)mzbn4e!NP8O;qfrAGj(;&LeERzO3R`b)Z}E942L}gmcz9Uc
+zr_BT`oEzQ-!HkcO7ep@?ydE|-Heh{y9V8>x03`g_m_JqRl8qqF0MybK78al#NHl_|
+zK7gOC{xZDJmSh4k257hV9@0!8;xaHO@jd8V?MgF2!`=Wvi|;{w4LUb>SR0^I;(O4!
+zn}4~y3=^yk&`I$<xTgZP1_)F5<(vxG8Xyd<--B~1U}=Cbwm7Z^U^xyDrq=J_O)_zV
+zT?7bgOY>$MxuFK|5sn7XJAV2I$27ps09<ozSYc-XO#%L*HGzhs1~42ofZ?z+K$xp_
+zIaU(uWuT9EW#yb;7Xdha$zeuQfRAuY0e>tF5Y{hR4G<7vOaruLfFmpo5XP3qwM?9?
+z0m9VcxVC<R?LbhNS{&y^BCJOO7Z(?y({OJ61Zx9yIu%G*EXsZ)&=Vl&IzcHbg+&Yn
+z2W<k1JW>{iikS-t$^_Ex5g=+ZsNE)@PN%ec2SsABSONs$bqp=b@~uRRK68G49)FIH
+zk3kw@r-S{92GVa7CAuEKj|yVxRmh?Z;71DJzW%=!Vrv5ZTtF(>1X>hY2Vq={>K9^D
+zfS;mi1Ykxx1e0n4H9(z6O#>oRfaIL*H`)oT6RtOasD-!)AmQeXL81|$0VJjtaS@=M
+zB1udEq9Q;L;a{2wGzBz>v@{?p1%K$}U*m|006~RjX_td)fRLZ7-H1s6K^AUEDiRT6
+z0F406A?AMu1&tIF=w)D&NV(z=kpepPPopHjJ_2-72ni-o1GIpIG{8Ou=;&W-us6WW
+z%nT^aqgMfjqXsY>+p??=pcn~hZ|8Ek6HttVw5JFlZ_&F_7o@$N&*$HQVt*v0JzWMK
+zfnq904u*kOpcn~hZ%3oim!KF4X>TtrEuEkf(x4axX-?V~27<6NunUS&c$yaskjZ48
+zfnpS%<^=;JlgW4Zumg%I?6{hrn+w<k#T1HK7Y(qyy!>1{gYqGbNo()<x!FMM7(4|<
+zH02scN}ufQ?fo-2IQSL1q<;q#aiI9yD=RC%m%e6Sa?lf<B9;efn$2c^Eq^^y{=)wL
+z{#h&*`x|#hK#|0w)z#I%%3q9Jb|j{PH<$`&o?rkJ_Fz;`V(7p0mgkX5Z^B5B!btEX
+z?rML4H(MzFFO_~+wI&dA#$${Ee}cji(vCE&c1)z&57X)N$DyI27k}_63fu&R4J5v8
+z+lzS3|8KS9sv3YurBY}8{r$W6VPAlz11@Y~%m2BS_=E)wFg-mzi_VIJ5?b62-*5FE
+zUo!%f;&u#QqX~vV_<tMWhC6ois8Vmg;`^WprlzK@;tB8Lreg&mfJXRe01vP8-$R2m
+zWdM&vB5?;zFo7r6@qdC2KodJOwqH8A)9`1250DY?VHCGvP=bJJH#S=l-oqCIc*NuJ
+z>yG2xLucOAsNgSdYu}|x9<P|gm(PVZF*i5Yb$WVw8-M9r__Q1UfE&1f4KF9V@bL;L
+z7od(DE!UzIJMMy=BP!jd>Rl?}gf{R$00030|7of>i2wiq1{z63K~w_(J`{a#`X!Vi
+P00000NkvXXu0mjfAiqR#
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon16.png b/apps/browser/webpack/smartfill-brand/images/icon16.png
+index f2958e979d897a352f9d12fe48f9ae8709c62474..d88c7d8925362292dc1fd1818bcf2862864cf506 100644
+GIT binary patch
+delta 455
+zcmV;&0XY7Z0^tLYB!32COGiWi{{a60|De66lK=n#mPtfGR5*>LlR=0QVI0MO-;6uz
+ztg%b5HKFY)dMQ057IZ1-B3?r9&{cwN3k%)#QhSd*>}{d;8mu55!WIhhP*7|hEP^a5
+zB&OAay9*<$IbWAFw6P6+$M@d<@&5mhPXNTKrKGg&9D>V$mw$hwgXE16+^@ycyCPOC
+zC8e~V0Llr2<FEy!6lvSJDTV<QDapGKBnFK2zRr(FI~;%C2PsGGLZJE2Vq`Pu7bCwp
+z5+eGxC;{xwF`w4%VfT7?BP*b)qXGRso%&Z4O(VRKNAbD=a1HdX*`#lESiEr+<IXL|
+z&gRx*+RtCnHGi9ULV?i$%~(R6*Ey)XrfW8x8+`nN>eJEAof*=@0LAOZfA==#b^+_d
+z=f7{D2sFQek<FlZv_GdA++ZB7oieRL8Gz;7D*A=6<68gqeBahLX*_s1eSjwvz!UV(
+z5^$bViRi=t%Sl+ceucTE(*U%ez2s=`os-QH(Y@je1VGoE)SvA`x(yQmcQAnJ(?<=G
+x%Iu%1cIoC*0VyPvN$ZT)Mp6-ws>Rd0zW_nbhkr$0Bf9_q002ovPDHLkV1mKC;P(Ik
+
+delta 249
+zcmV<V00#fz1C;`hB!9|DL_t(|oTQUG4#F@HM8}SgL6Zt<s#HWuPq+i=H~<AvDEQqX
+zhX7g>3DKm27HBvK0+US&DC}ruUbU7r<Mpmap~6d(p}>0vhyW~fsUbJ7b-ovkSnuF~
+zhKObJvKypT{I-o2fwW!CqY)0t6wg&&*EXb0oJBE0zgwSwYjT!>iO}!y4UUg1xL6Es
+zSQg*SQoSg)Mgs)~Z5^>@khN?<*+nrp2$haC{y<VN;EXOMr3#La*3+lUT@3o?Dv^Hm
+zqYhI_ah_0|KL7v#|NlM4?X3U+00v1!K~w_(z_>pP#BSMi00000NkvXXu0mjfZK7&C
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon16_gray.png b/apps/browser/webpack/smartfill-brand/images/icon16_gray.png
+index ea3969348dcdac5686ec525bd69aae1ca243ed47..a0ffb602c85692d78f58724ab1f3ab1ebcba3f2c 100644
+GIT binary patch
+delta 445
+zcmV;u0Yd(S0@nkOB!32COGiWi{{a60|De66lK=n#j7da6R5*>DlQ~ZUQ51#0H^MkN
+zi3Tt{6T!yVxWqzR8$_Uz*qHbOH2w&!^uL(cfLIt9v5+W@jay~3aKS>IvB6!&LcoB7
+z+bz#M=e%?8%M}2LY$hUXdmb18TKK*mfL#HL@o>}-W$`+o{C^;<uabb6QhxcbVgSX4
+z1s5<}LC((4F|t`q)55mx8nzGupU+D;6rwvAtiZ!ApcUZx`Gv&l8n3S}1Oi<&DYc>A
+zN+k+~E0U=cb2GE3svDryRUufG$<xy#LxY1vBjb*l(;0)kg99wfL`n%j)xhKNqG`<>
+z9vxxcS<VSA3x8;uhS%e%;#C7xbu&2;$H;DSadG)|2Y}Dl!T4ARx2k^P$&GX^vs~Nx
+zJli{Y0H&v=2nGX=WBuy;mRD9ttfu~NAf-h5{r@-Ul#<?_o`weZPK|-Se%jmH0NC5#
+z=lJx*iFPlN8|f`z)Tvu67P-E;EvN9KX<9uc=dy)ZYBqFCx~`+^x?^-cj%iVu9E)TG
+n#DH9*aq43OIRUYFIBL8D1!;oL{j4XE00000NkvXXu0mjffy&hT
+
+delta 232
+zcmV<E02lw)1B3#QB!9U{L_t(|oSc(A4gw(%g@=_ZSa<@+cC=msdMnOhZSM`J?BNpD
+zRD{IRgCJv8V>V!B`4SQcyf;5#I8>~)$5P6vZfBs87-Ki*+?_4r3k*<A&U}eH1Zp|Z
+z({3^I-i<K^gb*O5gb)IF@0;&<Ppq~6o^hXZey=qX5W!4ZG+_-|k$Q9uu<j3=d(bl6
+zl);+chLSV*Cn6ctFAfy2gaqTH38xAMLG3Qa_*6<g>iJODo~XrfzT!B)00030|G_N}
+iEC2ui21!IgR09CutU#uJv&V`60000<MNUMnLSTXxCS)1_
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon19.png b/apps/browser/webpack/smartfill-brand/images/icon19.png
+index 47383baa05d289655bd36916b2440206bf4a16ae..76deb0abc1d81916d884a1f0d13b38f7afd62f82 100644
+GIT binary patch
+delta 568
+zcmV-80>}N+0?-7IBYyw}VoOIv0RI600RN!9r;`8x0tHD#K~y-6rIWu;6JZ#~KhJx;
+z9yBVUm;h30tRYQP(xiz?CzV78OCtUoIyy;M>w=SmvkWdIMp<A49gGGN8!CYY)9A%w
+zYfQluNqbH29H7{SyU?WH@p-=Q=l#Av9s!7NEe54w%sLJ;Kz|s}IbRLH6ydEXEt5-3
+z?@N4ZF^FY+0HR$0yp&g(mQvC%W_ttyMD1qtiSOiSr*dqYqs=_^y)sU-d1jSp8pf4j
+z0*NT1RC{a2$MGEjVAm|n%nND-^V}$Xkuc%8hbY6}DqZ!_cG;DcHEIPD?LvS+Yyy-E
+z#fGEpU1|lB%74llmuK#_I(}cfulB77z|j3W1n=GSOjTKa$FEmQ)KB~^b-?;U!yInp
+zs4TBy?Ug`WqB%B)*=+!fu~Bc>VEQ)I^&ItLnS<3&p2-0Gp%Dhtw>oMP|GeaMY}{y2
+z-S~p_<0tjfZ>k@&#|<S6rKb>0@P|gZcw-XLJO6e^GJgQkbuOinK$5?kJEt%~=(`re
+z7#qeP8gWhQ_Fk@XY@6cq1xhbpdwR|!^OOjI_ymDiq<5HzFgTT>KX%>Iqd1;^SNTJu
+z=)nQt|1tl(U-z<GKEMQAx6^|IjL$uyyzu69PWvO{Ua;>nnO%D3I6U^u-o56PC@llz
+zd%_4iIx+TBl}k+TD@{uQ^T1cY>JniAyTH8e*r{yt!NEVH!KKuINX2yk0000<MNUMn
+GLSTaKoDvuS
+
+delta 313
+zcmV-90mlB&1k(bLBYy!1Nkl<Zc$}=1u@1pd6o&tM+nCs`24Q2gNyNZ_iKp-Y21HoI
+zY~=x%FxVvCfQ`x8ok<AyR4UTwajX53ra8UsmvhhQJtl}*-7t627KCW3C=PurJRaj)
+z_A*3ceiycAA6uz~GX7_M%bY8Qk<68ZKo7x4N-J_Tm1v4EP=6(o(5O*9k%9(slUwZ;
+zYUmWI?|86TqQ6;qzAri1r^t!9EG3uKH}Z)ze9N|{1N_3sj`rn#_IJ&SlhIp9cZxaK
+zZW2zxb$$;vGj|hy30aw&jz@<b*lkirw-f!YlFWj~k#cwQ2bQFHgfLJZX%99vj}VMC
+zc_d9p8f?nk#xiTmexOO)w!c@NCjbBd|Nr5DK_LJD00v1!K~w_(h<{u_q40?x00000
+LNkvXXu0mjf`X`T|
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon19_gray.png b/apps/browser/webpack/smartfill-brand/images/icon19_gray.png
+index 8a82a10d42b90c7a29ea663fee06db426e2b5e59..2f33f705ac9d85f56e219f9b777197867008f76c 100644
+GIT binary patch
+delta 560
+zcmV-00?+-z0?7oBB!32COGiWi{{a60|De66lK=n#{z*hZR5*>Llf7?JQ5c7xb2vbn
+zl!bd0O!#PGP3vG6S_G30-5Kg2`hPgty)O8Nn0BeA163MyacOa|YUCp=txfod7hJvI
+zJr1-8ftxnzZ+y@1KKD6qas<FuJ|FZexuMbPKn(D5b$Y;=K!5Cb{Pt#MHPaPa`Fzl)
+z#3x|k8UVMHmA{vkekC_<2m)B>|M9+17grm`aUAOPQ>;!0$8jdUl2T#>gUrpvkx~xl
+z8rBtq9Rbj@ZC-D0(`dG?RJjul@id#o=N+t9KwL4h?1R#08qF3nGc!aZ5u_9o5XaH{
+zJU^$=Y;jmB@qZ|lx;*l!(PFFJ1|an?$x0&OYIRU5QT*_c_C^0PV=&V+sMcy69G0-G
+z4nj<tX{|XvIT`c~(;b#vPEe^<v8)bXj*eW-E`PkTJZ>*`3VV8V(C_!D)@uB+EIOSo
+z<w|8x1d_=Wq?DM3!M*u;lp1pxHv>>gaer|Ufa7|72!BHeLbpShhJk4sQ*Gtc>6B=#
+zdAqyI`~7{_&V-p;gb>7IQ6iDZ&0zpb50;2U-C>f!>z|rihDjhW3;e(4*Kgn5>b3&T
+zfV<O91A$qdJ;_oi7SYaM0K(zWRFZ~M@uu+Zl}0~zb-#Xc(&M)`f%1(of*;!Bdnq%k
+ynXdBp(kVa=O%1TGiLf<Pft;4U^y9U)-~RxD-K;idWBnZf0000<MNUMnLSTX#Fb@#`
+
+delta 295
+zcmV+?0oeY@1i}K4B!BlwL_t(|oUD{F3WGop0N2wdt#!b&^9OlF(6q@<QdtG;@(SDN
+z2ZF6Xu+$F-_92&Dh!PH6PtAbndNSPYuIm62$FXRd=B$)DVd#Q6tz}sc&+}4rye$&d
+zb$!Ey1FWZ%QeJJ}_b(V6VH^9d>t4?HXqzFA0D~L_K>!B04u7{AMG=HyIK+9LLzZQe
+z-wRImE9zrzmx9~X7^`GeRl!nNnJ%Pwb<UC`8H9AFn1ih*(dWpdJ=mS;MVJ$^G9A5D
+zbl78#6=6=+!o)ANusvEq^9cR`c?1nMd@f-dC3)<kC=^!hN%II_O1yRpBs6JL9E^9G
+tv>yNf0RR6ZS|BMX00006Nkl<Z0|2V@UB$v;TqOVi002ovPDHLkV1i>qfiM67
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon19_locked.png b/apps/browser/webpack/smartfill-brand/images/icon19_locked.png
+index b6323f58e911ea28ebea28229b761af6f7760b1b..13bd8570b928ab205bdf0337a678092a9189fa81 100644
+GIT binary patch
+delta 778
+zcmV+l1NHp>1fT|xBYyw}VoOIv0RI600RN!9r;`8x0@X=GK~y-6rIcMrlVKFcf6x2Q
+zy)j-ZZ8Xibq6jm~lBm!yi_#12Lo1Rjih{_Bz96WqF1iTHn+R5r1VI#tNGOC}YDuZJ
+zNL(`Q!)lbdvNg9B)3NvM!VeTT6#8GDbDrPxf6l`>0wBG!I)71wm2zFD2(SThOsz2B
+z7J^zK$=942TYro6&gw*llovqiGyt*GEy;40B*IGhe}Vu~wMgWmVdQCJ(lw309o-D}
+zde9@0NvDJ?qs+5l%1A{>()d)7f#DtjpoNBTU%Nx7$33N$8H;S#E+0oyjH96i2F5kp
+z+t5U)$BnF-Fn^^j0VxVagTJo#gnHa~8=5c|<&S2JhVgZw&))!;vm=khg4~#{y!B7{
+z@u-f$k@`_hfX%R4_~UTmt#4$gw+}=VYr4jtb{7CjN^)#iLg6L?ubd2i^WbZ2i|Gu&
+zXiXxaaN~rSNPknOPq;W7Cg6C>(AVz__Vp8JZ68iZf`22IE^uUBF3aaHL_^2v>*v1T
+z%`?AevNHe?7st%3OdykBN7oq4e(5TC>vOnKaSK=1JA@=yy=o;_&Yz*isB*XeW7Pke
+zq`igP*|Ii^;@t;`k5_qc&(6bpckm4iP_%O&C29(5RP*#;r}iJD;^uAqfdB_e_fUH1
+z7$?t_Q-4~r3(t?A*zJ|<i?>b<6GD)&G>z7muaP8)x#l_SDc(jw{$^~}c>uJuIap?z
+zg@NJekGds{)?^F`Gto5-gFz-a$wG3Hg|jEi#%dJBh%8HJx~@w=%-M-coW=ahCvbdt
+z$A<M;2qB`@<>qA574ipV%dx#SAUhUNR!#U-g@5ubh1As4f&f?ddz_svnxD7Q+vlO;
+z`c>`@e5n#EI-VqGkw^<utf8ak#gwQi*zJ|Hv^kJviQJrQ%E}H?>HXAK_3LAr02l#Y
+z1d18nBF1RIHL97?_!QDjv(Z8C3i*R|LC@o6-`CUanZ>?;`jh>)om$b&00000NkvXX
+It^-0~f@u_pGXMYp
+
+delta 615
+zcmV-t0+{`v2LA+*BYy%kNkl<Zc$}=1ZAep57{~wjo{I}wAkxd|g^(I9f*evI)L1Nu
+zBrA(jsh~H~KnD>LLKH&_v_3>pjXq4sqCxo~EAY!wR_H__a}K$SGE<0UD+{+|Yi^x$
+z!cpM8USIxj;XL<w&hI?udCoZ!m>wS{(p!BE1fhyr2546Zsejb%ggH`=k|&b_2lXv^
+zP924qyIK>u<9i7)=I<5+I50mM#ZX3EqM$}BglLIGXsD4jI|mwMkkq`FZToS_wl8hh
+zwLL>^TZ>}6s0RBNG-a!0DXL{Povhg=%o^tXC}Xw~q>HCgN>0z|3;%8FT{whDG>W{n
+z>$vUv5X7yXc7HSndek#xDsWw+83y_IQ}`=>eftUL^}ATVDIcc1ZE!oAP`iB(90kQQ
+z!<f>UO~i2E;4y66kb{S=JCNUWU^E;?Y3WHEHEl+bDOVjf)r3eSiYpB_=r#OXk+S0z
+zC_7PsbCu=zKK29moQ)_qTOdJ$^!mkUf7QXqhl-1kOn)Y^X4Oi><8l7)b!Qi<tL^GA
+z)={rZ=8cdf0>g^sSWO}4?Pt?5I$Z_`A(*5Kux*BvVL|@+-pkl!+o8DVPOAmo!-Fv*
+zTFi^+CAC3C<B8v>DLDeSyO|y)z#kYuuRnm^zJ3f1kD#I6f%|^n1Cq2GJH;=$Ep(1i
+z2{thL8DPsYGjX-D3NJlgw7h8Lz@=GP9Msg`CD)C)3k4pn@ug+$XI<M$4=t-v_sC$(
+zGbBH{Iq~!idujgw00960#yo-S00006Nkl<Z0|3Uo#@5=>u-*Uw002ovPDHLkV1m}%
+BAIAUy
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon32.png b/apps/browser/webpack/smartfill-brand/images/icon32.png
+index 245689d847bfc1d6c8da38d8da05be138af5c85d..c49abacffe1f54fc0305376450f1e956121af58a 100644
+GIT binary patch
+delta 794
+zcmV+#1LgeE1F!~=BYyw}VoOIv0RI600RN!9r;`8x0_90WK~z|U#g{!yQ&AMhfA_YP
+zS3b1TB7}gZB@q*l0SfAZ@hc1ln&9A9ban7!PzMJ`qj5G4I_f~;Km;d@4w|?~fkYT!
+zutY($Qt$(%<->O!v=!og`d%sUpWeOa-t+&zbIyJD9l;VbM1SviQnK_ohzLS8fG7d-
+zSs7+QO(KY5(ruXWj=u1jg|tzmA8Px%!b<P}2(FOue~1ai(V_ZCG$Wv9pt}*&Gr+sb
+z<Y^>@qIsx35)}>6JD!xQY#0cw5qTOh<Hv^`GUX~eu@2+_p_D8=E>X0t1Nkoq(dtGJ
+zwz4mN{l;|nQ-5Y&zGCsy7nEt*^D8CpVjo3~wfG~4a1|9;tW=GnW}s^pP4Ugg6O3KE
+z&BF8-TclR-_<dAfJ<EnIew{ffb>x_ecen1Xm>ghX>N69!?t@Y~v)8SgogIlWH#(jf
+zZzv5=6y6C^+G90MW}<`4#}fdgVsA-~jN;w#cdcs$q<==omW?Z}oUsa_B{uEfP3+Q*
+z%s3ev(+aTnO8W5S1lkA~!OCUh@tb$qxThXrcx*XUbMt(C(Z6iY8>-Z<)e6Y34q*f<
+zGpU%5CrCVeY>Qk6qiQSOYW)?XPk|JaUpS4&@5`Dr4Uc~_<>yX;5L&ya8R)W1@Q<1A
+zOm#nDrhj*k#i`GZK17~?kHT;r{>VXGh1NIvKLuD}_~gaE<^t_41dg;gb!GDutRl2U
+zm<<x0JtR7N5K>Zp{xn5Rb+-29JOauznHzg=d;RL9!0ocXG*_J7?LqRZLx?;NzP(Lr
+zFQA}ydse3)=S7&et(@TX%eMDPVAd&F$+5$hwtu-d6HZ)xm!Kw{3h=icAkeN4w{SVB
+zYn5=LL?41}PDKQcwBRoGvGDt+BMqaf!hsjj>ju>YqTQ(g0N=h{*=+j*r5;JcjCTOB
+zm3hhvuMIQaAt2KiK4%?TGYK$MABhS@GiwuxSehJ`bjPryJ(skh2<NUn=OaS(>Du$3
+Y!4v%O0LcYLe*gdg07*qoM6N<$f`f5=iU0rr
+
+delta 441
+zcmV;q0Y?6?2GRqNBYy#hNkl<Zc$~zSKTg9i6vjWNX3iOym@5J51fmCkjgg_1;0g%T
+z3Q>f(0z*46vcUn0*di5)6(-J*xk1LyjZqs#X`hwYzbJAXCwiaXA4^Z7z}8j2r-VAy
+zj~#u-sE1VFiBRHsem|ZpFNlA`muGDy<s%gK&?Evgk!2V2hkvKf#nc*a$v4!u<8`Fs
+zH#;H`5zWlb{TV0X+$KaG^DzRTbD}TvgbM=MmRMwaC^{s-XY7l_5)K@0?_kh9F(WaW
+zzMAoN`T{O&0Yhzg&^=yxw>;;Hh&UgY87~U4UTH+YCQxWNutHF^drNQ+aA65}|M_0~
+zjjf1A1dJTYtbbMk<bkRk(i*o6ThT%LhVui75c(=6n~QP6=_Ev{urIh!TNQBY-{Rzf
+zvh#pj{}#3fh7~(?5mD<w<PrvU2sSy6IS6^(QwRu!AVoM*5|AJqNkr`u0ztM-XQcCB
+zriWelM7L<!-DKaCp>C7T;Wrmj>JRC`2%sK~dNopo<}&%PeIZRman*Nw{s#a6|NmX9
+j(I5Z-00v1!K~w_(i;spT*@wK@00000NkvXXu0mjfnpMO4
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon32_gray.png b/apps/browser/webpack/smartfill-brand/images/icon32_gray.png
+index f4087f751172742ad8712c6f6480727762c22f56..e978be08f52cac2d680ba389339c716b7a3a0794 100644
+GIT binary patch
+delta 796
+zcmV+%1LOR;1F{B?BYyw}VoOIv0RI600RN!9r;`8x0_RCYK~z|Uy_e5V6G0TmKW}Ic
+z7`D=gbb<OaP&ENAE@&m{tp`y^H2%OC<Bk8tMDHdVj~F%nLSr;sJjf5NSEGnr#MmOF
+zja4>*WXA&*X_(b*fqqUq^Jd=n<;|PfJYf|#(&=z4H#eY_>VFr_LD1WQEv%0Pknf<=
+zX#FG`Z5SGKoTZ{siXV?(zI3$GcY!_Y6#ORw(|B^eKb1<a1n^|!d6$QJ1=Mb)_$plS
+z<XC?ym6jXnblA?%f6%bEO5(tBCNlNg_A5I-f3e!)02=nja&rU96X~nA_zEJYLZY?f
+zXLntfv55&LCx53X{4Aig4(L~~tU3~H36h7psjc-ZE$Na+BQF*(6kjfv=gz&m6be5B
+ziTYt#76a$bQD48+WOkKFTm!?;o~~OQpin3<{OqY;_G&|>*_kghWU{j><7l*=w$@fe
+z#I$@3T5CQ{O_9sx0r-~5GV}E-JL2&*YmEV9ve}aH*?-e#{8H#kXJ-dDZ{05OX$n9E
+zaTc`rD#4fm+m4lt?>~INfqnZ4hr@xKE-fzd{^N&|xu%#MJb-vSjvcefWHZ3>jTjvt
+z4<v4)smZ3LrP*jR9)SRTCws9ht76e25i3Gp?+M=mmPaEmd=J=lUB)NgFgf*!A3w@_
+zh$4{)iGQ|M4tM|SA^J}Meq6nFea&3Ykt99IWVx<_-Ga@;ScH}EdUTA}qhlzgIMsWC
+zeThV%eH)$u&-0j@pAWo#Q;wiU1$Vn)M-Xprp(Wl-I25L%y}kMY?ApDvqFb=xMcBB#
+zkt>%k1>UECg>uD?A3f@8oBclPYcudmEjJD2aet`0i=HFqbgP=0GCav#NDJ>ov#Z=7
+zdXh=3x;k?Ce93&1ZT{<-(QiZId5;k}U2XsXogE#OY+I$ThgCM(FeEU&K2H_#IU8*l
+zQiG1OgeT_#w~FGfcyeLTah4Q7e=3z0PmWb169Uu4zVOfZFU9s8kv<S-<Jxm(fp@0%
+a{1rEjs{BZj+#s|70000<MNUMnLSTY^`ha-=
+
+delta 416
+zcmV;R0bl;I2Dt-}BYy#INkl<Zc$~zSy=sI&5XZ+4Y;3Pee<1r5N6Iu>Tj?t#q|O6`
+zB(Gp)txanCl!AEV9n#rYWyW(s#Jh8r)&0S;v#vOQXLc6Gg&9ebJmGZ0A#nJhhYm-B
+zqsp@Ed%9ssBaY*v=XuX)2Cyw{-}j$+p8wLqnK=JK^8vQ!;D0#IqY&b!uIoRWo{WF4
+zE8J`F(dP>p)|m5GFvGhGmjh>t6A2Jt4nYF;%>5kS1qFg2fG`Y)nJCM0n2VwSE^Gl&
+z6b;U&OxIiyHs|Ff=W`)4Dw_yc!!3bJuu`z*<HjSvg(aYE+q>_`ir7Q|_v6|HPy}v?
+zpgnFGvhM-uV1IrfRh%mcxW=0Ev4plN;MTuHDFRE*xb-h#M}V&5Yp96OdJ(Clft>=?
+zTx%1MrYY!zQqX}pIug);IT{jBfjKIB?A6Y&KP~wl$`E_C57_rCbkrY`G4zJiqfxJh
+zJ=+nN2iTS~I)9VRsWso-yFLF0009606R+Ej00006Nf|^zR09Az$#dFmBB=fV0000<
+KMNUMnLSTYbV8*oo
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon38.png b/apps/browser/webpack/smartfill-brand/images/icon38.png
+index 19c8222b6cd8633102017d961b6f65462eccd4f3..538c09811ed72c039ac752cbe1525a456f91f89b 100644
+GIT binary patch
+delta 1034
+zcmV+l1oiv71fB?xBYyw}VoOIv0RI600RN!9r;`8x1Jg-FK~z|U&6wLyR7V)Ve>1y#
+zR*Jx8k!@*f(nLUR2^-SJK+{-5Ohtn0Lp5s3Qy*%A{U3PktF?(QZR{m|fS3r4(wJh}
+zG{xFf(FS%^pslFfiWH&cvamCK5NP)@3+F7C{@%`f-+c4S`G4ljo;`vDj<vSBA|>9C
+zhQnxTfB=vWh{RlnXy6Gj4x(EKb)~oJb~~a){WmFYvC5wIgBs2OB^xBMUhZivo5R(O
+zT}fh<x7tr@!8yRS#ZoK8gyu|db?E%6*z%p~+(xMtVp_|$!qtsk;#g~|D_raiv-RyW
+zF;L#WP%0xO-hUAPA1Q#MNQresYB;>zCW&Y*4!M_)gtRP8O*8e)5B%LXKx}H-(PA!N
+zF4+}D_zu2~J1;kFu0Yp{ik^-qp#7$#nV)`P<ouVYg{UK;MC1;O!qX?od95m4+Jpq{
+zGeu{6?=$@2XB#F3pys0tpZ%QK@IbmWzXW8eh*pZx3x5~UN~H>CgjR~NPcDMerWENm
+zMdtf|Cpz*++*sZluadJbi1Zkzr9>?*F>~WKPrv_pb!=f|jJd%FWEH=Xa*kPSXe931
+z+FeNDdnZ9S`^nrHEMxAsM?@cu{=3G5$40S~Z3IBa-)3of97_Qp1k$qN$IPuX-!bot
+zfw=4W!G9qp+P)^YCJ2_to>X*^=^uNT|8*#SjhCLcFP2rh2ai9G#mT3uV-uIIGI8mu
+zJt+g8d>>h*dyH{oD}~!d!Ku)ONF)~*1e!t!mw6|dBS3CVkU-N>giM=e&q+!GO-I){
+zU=bBP?dBc0%)-NACNF=>Y+pZ1Q!}>DHX$W$Uw;nIRTPuoZ~$v};o5W7BW7a!i*_bE
+zze_Ia@v!&82TscZYqWAZv3G>8mspI^kJ|tcE{VV40G<NldqPS!MNBKj)V1rY*RGw}
+z?0Wl<tr}a>O1%`bJ!ebAgxBUT1)J1LA)oCl0AacD)z#Xru{oRH<)Yw3Lq;Vw?Wufx
+z_J30VvMWmP)vfurA_+I3aJbjp`KjN^wNlL7xC6jkWYCFNOagy8kpl47?<c>pE^UsJ
+zClZ*Hz?hSnD-@h)z+b=L7?(RNW6Xp=kGT<CM^m1OT;QD$*2^ytoB1m#mR(k4yPigL
+zy9N5PM!cJe7=Z81eVLY6MIk$7+5Kn-aDQ*Zs%DDdZX|fKL$)119@APj1CDm-2D5|^
+z&4?By0m9XdT|#q)?UjoO&HH^-N3KD_r_S<QU)2erJ_7b`sgmF>LNu>PC5Zu`TV&;(
+zU`T6G57hGP<M6JOxz5nQ1TYSCE98|(@McHi$KihfE-^96x~mgw00000NkvXXt^-0~
+Ef{5VzZvX%Q
+
+delta 547
+zcmV+;0^I$c2)hK3BYy$#Nkl<Zc%00by-EW?6ot=B_5}nxEws`?5DP6t6UYO^LQvC5
+z^bM?xtcbx_`3Od_@dp&NunZW{LW?vOTG{v*$&Pb3SqbKM?<AY~VA;*g6o-2!XNKdT
+z1+i>qO-igPU=a%A7z6@80(kX2+*b32o95{ToZZc32zjDM=YJ6;3hz+fPUZOg8UKaF
+z+^r4asY?tIB}KZLJH4WBUzlGhDNC>c&x=##r2m83XA5;Lf;PGkxQ0b2g>^~)K3E26
+za(qj$4ASHb%%@DynjG|j#N?EIrv2}y?@#@F!4xB5B*;y!`0oH0DgT`-KH#u;4=!wB
+z`&y8jOtqa4=6|^2B$#v()wrgynqgoGqiXev8)9uEtX9UERR{x1SeW)i+R89?z_pIP
+z_*f@OOku2w<w96Mq;^5=Ap`A3FKgNnlkvF&Fd%WFegU2s8Eu-|zANCO`~og)gC(d<
+z?e>uAd1<`)Tb%%jKKPtb#X6k;rs9l*b%J{o1sJummw$tt%fKpDyFBvSX>=bOBu1??
+zG0<)ZXD_2*A(B!T*oM|5DGGvRkS0m_6fA=@)zY49<}LC}tQ|TltK<s{H6PQV8Em1h
+z#TQ0-6oqCOGNd6$6=Q#crSgYdnl0+BH>2A+hA62;o$2b)*<&yyTCKAo9R39W0RR8X
+l@`|Yd02}}YNkl<Z0|1tfruJx~#q9t9002ovPDHLkV1j|R{LKIW
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon38_gray.png b/apps/browser/webpack/smartfill-brand/images/icon38_gray.png
+index e914e2b6cfdeb92648791179d020eee3b1042847..bb209f06870fdf5e7a1ef27470206a8154dd5c4c 100644
+GIT binary patch
+delta 1029
+zcmV+g1p51s1eyqtBYyw}VoOIv0RI600RN!9r;`8x1J6lBK~z|U&6rD1TUQXre{*b{
+zG_gs7tu6v~A8KMmQJR2*S`-=ss!dagh<=4`BBc+hpMVe1uJR4MX`s9uFp3mvSkQ(<
+z4YE-e1uEW;R)s{u^*vn>EZcDHUK?=#yE`*?&QCMv%)L57o_`{di0#ZJ*Ih*2(a1+&
+zyb0n4BtN!9Y0#UX*1(7(YG~$3ysx*n*T@daS*&j?`iVw=2Xgh8ApWb8+K~G_p-}9=
+zpfXUgk$W13D*y%H7p0?pv5|WR27!Z0F$~x$0F|w@HYD5=3dJN6iP#)9)w30<)M06U
+z+uQ!DUY)t*x_|q>fdUZTbGR>dD@5I?G)ulj>n{8LNYDiXcXxMr`gDec#Xs12xr5f$
+zCWnZ|dCrN?TgUYqH*lUmS1?`+t@3azx(U>n1tsU^7#fL^N~J8pn5oL);IpnUSFc<t
+zgtno8i)QZM=NI^KaOl{e08)E<^bZWOu(((tN@^5YvwtjGT5CpQF$}{v%3YQW!(enQ
+zR%in$yP0QcX^HLa?HpTULj!)lADhkExJ#$gB$G*got@3tHn+A|T3Vv^^5rAnF$G&&
+z-^h9PxIKK@6-K1APv*Ptyv@qmDjOS{8Qc2$x+&O^ZG`<+W~<6!FBu9zM5wao*1<5$
+zn`v6Hntz(ygSx!D!o*K;>ivGIs;sp#l}eLHBv@Wq&9S@Pro+G-%<HYg<#h7*&Q8V_
+zpPC{*HDw9POfHuTZ*8rq-?WuBrDzY{J{E|4i3pwTK~#Z5WC{jQ@AuQu9xQ8b9a>N+
+zI)cF>1GYdb4-{x>!sqodJw46*;sQH6yN3=&F@K2&PUm^v^7?3L3E**iiof%4ENX3)
+zER8>Y%=FK{9J1T(cE0`Q>r&GKMOs-&6>ViHN~hCAN5_EuLv%9`;KGIK%7baGdG`Ey
+z=K1U!XSvndYAMI5w9-gh{}DJ9FuUD)V@{-%N-1szn)es5*}49~HOo0p4D5DWTUj|y
+z?0;1D4-5d{^ZH7zm_dnqt=e_;2+&%SNX`K;zpz*eSXu$wMZ-)KXl~-emX?Ash5otB
+zB*K;gSuGxFu8-Sp5om5Q^*bEacZ-HqyPzjEG?W9^5e(w-czE^l)ghnPTW2|+XySG)
+zGKkh+lmiBEt+BD(6d4&XtoAnl><5y^mVUKd35jPDll=nl!=p!?qI8tXUqk()gm8Cf
+zcw7PWghDY9{UwmDAXHjJf7RU?9*4ZE&exUu9`K(kl8{hv{{RZ|25V0!6q}itY(V65
+zga^P25!NYo9b`@Vb<P(E4>a`5Jehny8w%iG?=Ctc{yWdn00000NkvXXu0mjfB^>pf
+
+delta 503
+zcmV<T0SNw@2#^GjBYy$KNkl<Zc%00bL283g5J1OYkB}Uos|W!h7iegAT_q<7WZ6q}
+z(Jp#~u9Fk!2?||xS1ky->Y}US9i%hXFIKG488!dGhi?>o&V1*av7v$8Zg;Jey29xa
+z#~j8X#Svv$_If-XU+O0<_$%b1&>c=4n3fm?pHc8b|8Suv`+xoZ#<Hv@oX%i+W_a)0
+z)oS$>1i@!1Mv*F{&du6&-S;pIzZD%7=`#ZDVigPh9t;B4+k;)aeMUh}HvE<Z(^!(&
+zSanLm+=c;g948+{9LM>PA`&B+&1O?d5p+!Wz7L+~0T;H|cDpSln$YLCatfHVNmZ|@
+zMzaqrF^X1Kx_>-C6RcD&77G{~mRO(kOq$9*<$zl{2B~9hBuN4sSP`Qd)s;!h1*NBp
+zT%QN1!%n4+1ihj41+K*<TNAs$YPtW`kaWKkFaD+i$}JI9L=kJ-0i<#wu{O9{kw%nC
+z>CM|1En?M=M-HOzu`v;)Qc^%qAuh0EL2E1p^GHc70&w$)6!oXTFvv+2O*8o)!QqI>
+zDX(MHGy_A>E_r{9`cc$0!|58%2=?e64~N4WK&7Kdojhuq;mJ#wzN<*B&QdCuY`V&X
+t=I{>y009608VIuH00006Nkl<Z0|1bLrH4y-rBVO@002ovPDHLkV1jH|;j;h$
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon38_locked.png b/apps/browser/webpack/smartfill-brand/images/icon38_locked.png
+index 12167e4346a8e10c0130eb9ed2102811ca4d1a03..672797d17a6b80056c4b4598a1665ceb1f06dd0b 100644
+GIT binary patch
+delta 1686
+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
+
+delta 1171
+zcmV;E1Z?}I4W<c@BYy;2Nkl<Zc%00be@s<n7{|Zoy;rCi7v0L5BwU(5nAR8wMn#vP
+zXw40?sRdguyH1$v=h78%yH0*gYpzy*_(wJD)^b6`Oj%}DR)BU90g>H-&Ia+r%9=m8
+znr`Vmo#(k8JirmT=N#;QwzK!S?|EPN-sgSZ=XvjIhYq$f_kWW@V3`cu4;go2GLSGJ
+z0S7`M)Lq`R?enp(HP~NY^&lkiw$hu48;Oh-$f0$YHv1YeTA0ndx=;$qpW%N*7E;mW
+z%IX@jSr~gthz3Lhp^%F_C-?&`U$k&Vi$sAgNvK5>A<KA5(C$N&L7MEG5~2*!WS_J=
+zWd=o)9Tt$2JbzDlQrP~vr(1cB!YrnQksxp0<J_uvv4q>oeY;SxZzqgmSl9+dkT-A1
+zHQ%f6jEWO5$atc(W3=9k1Vh5eTNA|_!B{PZmeOU=3z1+*SR~7HLzgm=bYL`f7!Ll4
+z(x4G`lYI)N*lZJ;XJ{!al@yS(`qc@IJ$vyV>~*il!hZxO9I-cZ-^ues@b~?SU0v<?
+zxNX1gJjw2H%P_$8@)&VRIXBzI_>0ne`frr(`2ux;L$E}cD$d2_Xk>t&JRii2sc~$#
+zcXVP${Wtifxdj7*zeCsr?s6u<m3<#pEG>XDX%>&G`mrA6KYTU(H*CU{wh;!Qz;;f*
+zb&Rm7F@Le#ddfHR)6p5gsnchWk)Dd%XWWLi!$;84+793LTG*7ByEh}9zhFo?h&A>e
+z<GH3hM*Le<t=qqH&GTs7?`Qkv=Zg8!Qn;!F{)4S-KV7&SRU1m#UhI1Z-yIK_+m+X<
+z0OTcAlq!tyx3uEjtsk&m<9mPj{iiiwV%sO--+w_B`A=|bdAgvO+Fn~XMidDue5Qn3
+z5=dk%S~xsz%X?c9Ja-Nm3CT#G=`<%yZ&y;FYf=BX>M5<Am3dXzg$ox^zk4s+kIbHL
+zy~k+x8KwD98@FjQ6V08+^q`cWGA-VLwA6dpKHk|p+%HMt-`S7l=Z^5?;E6xDz2la6
+zbAKmTI;9dqNbo#V5Vmbs7a?Wd9K^=Nux-~VMJaRVz!4XRp<s|d+pf%|v|(7-=#%N1
+z%p4`DIyiZD2D)H`<fKGy`_7(HVobSpfdx?QBPgRA<$<h4+#dO}|BRrkAXoquWP-|!
+z5fW!5pkVQ%Y#-=7<`;B71q+~40u^MceShm-T+4k!L&59LQ{(HkS6<+D_t6f;`#m3p
+zZ+ptz2d%ghTectrHAP`jZ&bX=8GU}rTsRzYy5su?26-ozt$zu{?v>n^`{7%GpNdQG
+z=B*;KQ@fQt{47k;_16gqNpL~V%gN>)_w~2mqxZLdP9vkA>C@t|soaC272z^evVX&e
+zoq^Wnp{B!qlX7wA$t}RfhnKQVWri|3B~S7Wr3Bi26zFP9siLaen?_#TsaSc{nLm30
+z7i6k^<3TaCrD0E?si%9b?p3E2D=&wsAXDw5GD8`ik|*UUN(r?4DA4sThyMcr0RR7V
+lDwUA{000I_L_t&o05tQaNs06;N(=x1002ovPDHLkV1kS3O@IIZ
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon48.png b/apps/browser/webpack/smartfill-brand/images/icon48.png
+index 1e8cd4a52a651909660598d7c4a2544c6a8d477b..deed8fbd82f14d2c58c4d4be1ba09724a72dfead 100644
+GIT binary patch
+delta 1211
+zcmV;s1VsDg1<nbOBYyw}VoOIv0RI600RN!9r;`8x1cOOLK~!jg-I`r&6jd08pL1rm
+z`vdK^lmZc3p_URXlt>Fjq>4=xjcuY_5EE{^Q6nlQT!Hq&ORiM(O1;r5(S#aOOl<rk
+zAz%yJYFi@~OG{czVB6Y1*zUGFbG)eKr_*I-m}M7y?&jqCzJK$+nQu<c%p5@qsv^yy
+zgl_Cqrl>=(6~%G{g+M4(PMV0J7(s9aMXQkNCx23FX|HaGEfg#k5+0YvK7`m06y0U9
+zPKlz_2LV(2XugqK3{*s#OVCvlN>yc6pJTeDroGr*S>HD|aNWR$uH&VqVYC5Dvm(to
+z!&1{~=1fSKZGRinFuvj57Z0%1G>oRINOK7OGccu@Zv&NCmF13&ab3LyAgUtGp}1!D
+z1Iw~3$}Q1=Ay><UZa&NXCmvu~LN|6wrKroc5)VA312t|krh57qJ8_2Cxn7cE6R4S_
+zCk4W%<15G`xUP)+9W?~YS3AyCN^BJs9mfU`6x#)xiGOJ>fA%#KzjSyKY)9U<O{{oj
+zH!>&3N%(+7*e{)GW`@B-pWJov028M>7(Dc;(>q%vfuLQ~(3i)VI^XYEoKvQH`WX7^
+zxRcPJw2PP-{)f>YPI*`5lF{!^F*7o18>ia^OrGgN8Kz}Cck>3qwVRQCN4=U7GcnEh
+z$+JwJ?SH;yTqO-A&vdioxhHO$Z)+glcgZpqC@W#*zL!B-HnVrc;zujE_}*dS7Y63d
+zJ&+>f2DU9^T)k!)3ze6qP5i71L1?XY`7|c2b6ZmF0<^`8EMu|rePAkw>KtGyVm;PH
+zLd&(zJs;Z^3X~RGmd|+a0GAGbPJV4QGT?Wi)PIT@PcU{eVriebx$UqukXuv9(2-`#
+zgM2m8&DBVEiY)I4T_bnPM%y^s7V;GqQ1JBjw1{#;!86<O73SN<*%|;Sda2&k9>puc
+zwWSp8e%?{6BLl*xQ+)6>@*cnYugc-=)f69i72&h(ZU98Zug6?1CsTi2Wc)-Mu|Im5
+z8Gjv5({40O=#etQJ8B57S>-C<na!IBu343GlHsE*3^%o;%nhx3n3Bdf+)jC09JSEB
+z%zbabbqjeRcJ2ay?%99++Q0fi9%_6O8MyNeVOH-zqW=<!fxkV~$a)Jcv{iRQ)(v<i
+zs|KV$hnxqzeE`qsL+meE$?`o7vll{;vww0qdN|Kh&5Rn*76k~cFHdXDj2cLej4{&u
+zBQX1-6t3Nj&^1prGiqQuI>OMAZ*L4JMSk65o@z>9!GBM8LU_j(a+Vc3j!%wGc%AZ^
+z1ctp<nZs9DKyl+<S0=onh9wY9XGvdS0mbjUj<0BmZLIM4O$kI)2ikyYkCkr0SAVpG
+zl6UuV<%=fF6z>aq?qb5V-d>P|P_1J9Z^w2i#Zga{vV;(7m-Hv)cci(EGDOs$)LLYF
+zbwf<ShuK!+8X?|quWpD*fS@4{1D#ox<c7{bQhW^mmml2#-IeuyLRXuBNY<p;(|NOa
+zn75t&eZvcb0Yg5CQU|%W9_%PW95e_Ra@)<~VS&>sbIdz#Q-fkfhL77^7DBZGKi}@S
+Z&A-q6b$TL;N4Nk0002ovPDHLkV1iwDL974(
+
+delta 718
+zcmV;<0x|v03FQTlBYy&#Nkl<Zc%0OlJ!lj`6vy9uY-M35C`iyIb}>a7!3_i<U}3Nl
+zq5(fZu(1*p4#VM*La`7F3sDrs!cq+Zn~*40BB+%qG)SskmvrGKJDIo1ZZ6@H?Ct*V
+zZs&LG-QLXJ?f=cZnR&Z!HSI;UDph0YvK01wWW|sm+viF(b$<tAN&I)`{_f5_vmP9O
+z=k!Fa4iv2lgUZzj_Xm$%^${usw(c76PGjoz+ub!g4Y+&ra1b=ctrgFxga}J-8teKt
+zJ$$~BmZh~$yw>Ku+Z&~F^Vt}EDKSDOrQGsVe(}s`pv=?ci{iIUpO-Jl7X%HcaNu9`
+z_2=){g>>cGa({USY*uXD1bs)9s@#}xR$L+P5Qjvx`d9KiPoBcsB`;FsDXd*@t*~Cg
+z+Br1nR(Q|}G+g}fiGH`8qA>pKkIUv47wC)I9?X6qG(uOdTLLjTGDi1DF6?_uZT2J7
+z5GBLGDgnqMp5a~*?!~==KoWqg;uHAT#J!3FF`yms+kd|qBLsyF$lH>`O@q7$g=Zn2
+zae4{Fh4O+hzOVuFi+`w>^mG+Q7!T-yh1_#GVl9A-fm)80l~-g05Cga++Yy8eCt#rj
+z8^IyML32Ag7J^QrEbQFNM|;+z#WNiUr@Onb!3_xaaiI_tz%|p63z|H2d4Z0B$qW%D
+z+K8^lLVu_*IsxiJS+B^Dz<Qt^VMrr@24tT;k!}QYp*)wB2%xuBdI7tTA%8KFvw`F(
+zaVC>fndB*~oo}ztkf*SA87Gllx`w>N)>*rvxjC!C)0`u_NFL#G1Gl2ulV5R`lCyp4
+z?BGex{*fO{o2gg#cqd(n;|#b<B2)R{M0c8$R7Yv?w;yZKnW0ZgM8`_p6Vp!oc<V<E
+zn(+5wk7hi1+-3s+0RR7^GLZKG000I_L_t&o0LdHlCwPt*p#T5?07*qoM6N<$f;eni
+AX#fBK
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon48_gray.png b/apps/browser/webpack/smartfill-brand/images/icon48_gray.png
+index f28ff0fcf9a5a90e21e23fcef4dabb4349ba63ba..eebebe555a9e4b14460787857863b86acb79f669 100644
+GIT binary patch
+delta 1217
+zcmV;y1U~z}1=I<UBYyw}VoOIv0RI600RN!9r;`8x1c^yRK~!jg)tXyR8%G$1pV_s+
+zc4E^s9BrV7gdA)Vl!KJ0YJw7>(i^932sHT-ZKYndf1y&-(_g4^Q2{00ixxpsA(8@Z
+zB}4)V1(d2W=HR4K!@&@n_4EQr!3K8CIyO94_V}Bb_tkzg{(p971)HF0noD=(*UJPK
+zg^*`~5@0{z+N@88hywor(^86Fp>Ru$K5GvKgVBwGMRJ3tX)fK7_n}buSW1dsuvoK1
+zkbI#o#=cHAvd)0k(NU?3L@RJAtMbfqS4VxXp|0-XYQu8_EuEdOt1R__D9nvEv&bhp
+zwlk|H6j)9h6@UHvoi83h6xz^RHBEEDih+bP?<3%NPIaY$gc{vt{{TQ}n&#4-d4B=L
+zIo6df5p^N<nv!tX-e&iS2PoEE`Spqv;$p6qY#({S2I5RQUBclo1A~KvLLuhn=FxTC
+zk_1&%*}Hcyl@;Y2tFETp=QG_`N^w@Sb+$hODvW|-@qak&9UVM)Fl<GyA^syrsIPwu
+zyUk`M{E-3}Zk<a@OEfpPzHspX_lJl1uDQkRl`T>Lr%_Z_cQ@k`Vawvo5)Oyy>b`9z
+z)TtOn%*@QvKXBK&sx;~E?`LLq#xTw>(f%A6A+f>bJXCd%Kp=qKX5XH|72->AhK7b1
+z868{Ku74*IjEszO`qb8CnW2HH$aG3uSy>tHT)LE6%5IZ`2M+M<jT=l(POYDNDs}E;
+z3{z-fVKJqx+~>`hcv!9|%e|@FXLK=j?qm!NIGv7^w(;-;(wsI^NZ4?ba5+-vPR1~W
+zN=r&ow$I7QN!o7yKy|>6-JWM&=?28(F$Rb3r+=gmKxt{IVShsdhYwZJ)qOi<A&-uY
+zF*-K3NiXZDio)STRfchfDdcf`I9XGZ5mD)I^27<;Znt5ap#gx}^XE2PWG@Pz&&T<5
+zZ<>lVWk6L`8XFt%A3bVGm>B~8qcmM<Kvh*!@uID>J*^ETJTbw&dxQKP8fR{9Hbd2@
+zn}5p6a%!rN;q{iK)!$Ufw-%q*i_h!b@V7fXJ>2=VXVbnF73ExOYD#y?EisisJDFW?
+zAng>gLMSxOXP;kx{=KxMm}^Z<*z>mkXPDC~Ff|=v`tf5+W8^%AWWriim2(4D%i5e8
+zu-onI+xN1iF|xXdi;9c5aK07*A)s*oet-7tv3A^$RRfOvd|rK}GNWT=)xgZm9DTq2
+z4uHeypgIshRjg%kRt-FT`Y&DG-Tya8NzHL<55*Oh&!jTKvFZQ?1uvP7pPQezI_10q
+zJh3{;Djv6oYwur4%Y-$=69tH5a!8Nc!_~$s6cl(2W34_@k`S?h>;rMy(nv`Z6n}WQ
+z+So+rt)Dl&UvRoy`2BuM^9Uh(#m$Z%FH51cSQ;r;2yt0a7MFe^!)cTyB5L$myAlir
+zqXNFnwVJdM@_H~Bj4A-iLhLI61G&~@76AilH2%%X=Vf;FK{r4{UEM=;aT53=XW9%9
+zFtAoUB$d<e*4KyBg;*_;PuW=uJ34}ppC}8lH`a=WEp8{)zHWoyj6jx>#n){lVoC_v
+f3*wipUbp!VMU`@9rc}_N00000NkvXXu0mjfmeWmE
+
+delta 680
+zcmV;Z0$2Ui3BLu9BYy&PNkl<Zc%0Olzl$0{6vyB0S_IOh2ncCZLU0?gI#MN7?plS^
+zqLyj$FGNUXX_`PtBc?sj_6Wo(A=hbfti_?#9ah?0b*T5gdyd>4dbjRA*O?Ct`(t+D
+z`<;2SGs~L<ZJ<`G*~8)RgJoH7`O@W*<l;~~%(#rXc#Fm2e}5*E`OSLf>mIb$-7J^O
+zM=bmkpS~bHn6i=Y&1UoDVZ}WIrBdm+ZQGw&{1Isgn>d-z=igeb)|I-q3JHjJ9Ony*
+ze@~ji+Fo-5zscotfBXIZHSXD}5-rb%1Ja*^rB)xm2bM8kAwxh<<n#H<Uaxm<;cGJ*
+zjgCp50UMNQI)9!1=%iAqLw0mX=J9MYnOr26-+3c}_5|HdQl{d<K$6TQ2?KF04|ai*
+zAYokB^-DIJ^^d^wJQ@rJ)NZ#)8mm&N{2?KV#Ud37g-4(1bULC&#Cjlzc%Yt<GGUVd
+zLB%WZtO~EFh#1&Le3W<A5!pc4mQ;g1Dv`&4R49Z+B!7g$B4IwV0es{4iTFge4HD)>
+zdLXP2Eert6u5rAx4iN)r$!!ElE+@psfD#n<T1fOW3SsqnePg|}c(9Y@bexDAz<)rP
+zy0FCB1H0%Q(J_E!^;1Zjh<z<2wTxDXhENc3+V;RU!X!=X#eifOiG`4KYzIZmK($(>
+zeSi>}k$<_&U|>w<GKPWu{u4&Svyq1-LxFZ1Nn}2sl6g#_-RX9_3r?6#INR}#41!z#
+zXQR<L^K%2p_OXdq$o`Q5AmPnf`yV)8&BVxnvw>669}im9#VR|4%r|Gi|FMaey7t6!
+ztHIa1TMbOw?D31k=J;WSwdoC0w%gnQ00960SRsy20000021!IgR09CzH0BfdJA#}5
+O0000<MNUMnLSTa0;!qF(
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon96.png b/apps/browser/webpack/smartfill-brand/images/icon96.png
+index 800a3adba9e074f3bb8958ca8d5a77dd07d47b9e..0e9b31f4fd68b14be23e182327b9d7df70567bf3 100644
+GIT binary patch
+delta 2328
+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
+
+delta 1397
+zcmV-*1&aEj5{C<rBYy=vNkl<Zc%1B=&2AJ&5XY-}29!%K9FcNJa)>#^Nq|G7Bqrhk
+z0*WF>k&tY|A#Z?e99vP0!Qu^)gKeZJNKq7t9C8Xs*r!M!NDyBKJ|u1&cmSB0rmF2(
+zuf5~-?Cwl=?QZ=nYj$^L*HYC~b$3;-|1tE)zUhf05Jg`A;(rmFWrqOa9RNH)r(zf^
+z5&-)WEIdbJ9)PvCAWhd_FI~O`J%G>!`)4LcGGitzz&L%tdoaY14W5t<em7Zm`PIeM
+zhtMG%Ibi?X<cHQqXRWoTKxqLHe??3$y;@kkTlzg^FN|kTU!=n{C}mhm7MEwrT)3wL
+zILBLKe&!qxN`HB1jKD1Wey=g2tplPTroKUoS77i4R9_?(?RV+<l|Od7AlmiB?3oGj
+z&TsV4fYL1n0mpId@H4x9`@f<K3LW6?{0-wP6+pH;iN`*^XV>oBFF3cIedneQTf~1s
+z(@xbSn5LiZ91~j73(aeP0X2Rd#BMUPgKa6uO*Ik6L4T<S#Diw+lee<<+t(T|<qvp~
+zm1X9CP-@4RY&2i2HBu0-a6$1xv#nhOY}R%jfZ`3R9UbD@k&6H>tbyW{+~&>!T-5}{
+zE4j_l)q0}nCMe#ab-~ftHB*!@knN3DIRiqrH?EDS1c7ZIZ}f1LAdv0j%?7#>1U$e+
+zH!Zw{BY)OrOJMry?mzbK2lP7vV|2`)GdG?-a>q3~-gx@3@w^{EDnVNi4jX#z_=$$W
+z%dl|$FZk*DRgjKo2Xtfjok(|t*c3ERhMznB74%B}8B(1PQHSP75JpwT&*2C{`jI#`
+zh;u;I#?O)J1X0t_x{RO0pWVxNQU{_OP^a;?{(r^^kc1cq%zH8nN5H%wCy1E^`MCRY
+z#ssAy5fR`!FK?`<WjH~I14h6%A^v6&B2rL@lprMyX*D!3A|fC}KGrcnafon0i1L7x
+zl7vP;V1~9IyrvPb#X^8uJ-03;AZ85kos)G8*n!U|;5MZc#5llb6i8}Mikb!ahyqD>
+zKYt_20UQB!8c5;}32{APb^`Zqt1cBt-JT+HS47oLki0iY>_RLzSTCKjjg)p(^j5{b
+z*qZpynX?^7L%(cI?2B4ZH)R7!ecyKUMJ>o@!`?RoTMd=ecyEXJ2#~agrw+tNKrgvm
+z+Ag>v#796cX`~-gkmv}gBK=5r!oasArGKX((J82k>8D0OmsDvu$xaaLfa>;cO4$cm
+zgxC~RWhp^&Sz>5Xkkm9JG6DvD_1nzQ?2MB-9Tgb?b$v}$BH|*T&h#VE2}89xS7I6x
+zmx2bl`BFq*^n?c){eD1T*Z~PBp-7CA=Tib<UmDg%1SJe)dxNSQ5Dd1xajKw77=Ot2
+zh9y}+2?N>QNti^lrymcyEUj-?1~*+?e&4MFSPvHzujDp&4q!22P`r}c+&O^Nd{~Sa
+z6fdx?bM<Yr^<sJn6fZQ}x*=tluHAXTGJEv!b5QDJ>Gk=QhEi>dnreJ*>Za<-)CA4@
+zlM5?Hn_p_FhO!JdXo0Q{l1<xgqkqK#tar;Y+@Mqn+q6huzEDw{m7iILo0XtJ=@|<+
+zNsF#4Mdx<alxGcemf=RguR$9(-ICCq|LtzZXQFoR=17P>8~xi2%7_O+DGv>}l=Dv}
+z7gn#ey9}WuPHh`t8k90DC5y{5WiE`MBrL-nfBDg$l#Sk|r=y^>z$;v1vTjq&^ZY&E
+z16{Bw06oEytixVK<*FtZ*0{ElmlryrD+e^ga=1>BmBtCDOX;K$ojTv3{X@XS_0Oq|
+z=(>p9$fA0F(bTdN-T(jq|NnsK8EOCk00v1!K~w_(C$-74cSU}+00000NkvXXu0mjf
+DA~A?>
+
+diff --git a/apps/browser/webpack/smartfill-brand/images/icon96_gray.png b/apps/browser/webpack/smartfill-brand/images/icon96_gray.png
+index b8577e67f6f11148d7996c5d3c3350c1e9a4009d..d8b8e05a0cf55c6fa39c836237a0ea2a9844bf1a 100644
+GIT binary patch
+delta 2323
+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
+
+delta 1319
+zcmV+?1=#wX61fVHBYy<$Nkl<Zc%1B=Jxd%>6o${vF6mN*1kxmsLTw`2C&UyINTX#C
+z{8%CQ15(&nr3!*SK!kNwkd#^m3AU;HNTos~rb!S&3hULJcbvP7I;*ogGxwg^IS&lZ
+z4x_8@JLk;YbFX_Ul#q#uiJo$~+<$R#(Zk!*QmOQa58vmlOn==)gSRvO8&COfJmKxA
+z(P(^MU0pq*1eB-)#>dB>u;_32mwC;<$YUxntif;AV4KbOvbMJNi`t|u1E!~^pPiqd
+zzvJCuQli-MJnwU@Ry&US4Y3WFnwomgU&cs@!+O15Uy5_$odzJsbBKN5t%sD@aB4c@
+zZQ-ta#H}~VYJau*iiMx&?I9^`!J0kb?d{;;;K|<J-bt(TS{lIO<0d=DyB;Z>0_}#_
+zgg<P;kEjzO4dAC7T={dPq{Rz1;b&AN+%O<`uAe8p^3&#Je}DhC{r&yF;e$6s#toOc
+zZxAJca-i+igW(r=)Z~+fNXZ1;m<I+1?r|#GF~^z_fPX<2>2tmf#saN<ng#?TT*U%m
+zt$hPf+aWD4*km}+{L%mv)=066(cCuxRZUW?Vl*$|xt}X|i=<eG?*%g+CR0dp0<^DS
+zCW{m&Kzk3<h@?0H+E;=(T*U#<zCxE1=!zTe!vHP3xudKlXU9}1NA&ge`CD&qZ}T-c
+zI5_aX9)BJl`upZ}9w>1MdYgm;p+`nWnu5n+b90k6Ha18)q7CRo`0GeFLTm~e9Ub+>
+zPm1{&QcVzPKw9D(B%2`4fV9OoNHsy!V`x_58<O5nvOtspS&DD-J=#Hx0l4~YfC#Yl
+zUU3j}53qS<nt_}IL_~n?ylh6)5-6kruHG{W5q~MjMM{v8hO`>$7!eUr<P@Y4;204G
+zxTxPtnKRG`a7?ad#L@(_XA%$*0hlzgji#UwF6MF7fNR){0v8e23NZ%Qi~>oMGNPV>
+zY+RX=u6`iO07O8R0!dsUA?`8M2$c5xfYjwFBF6z~n;>~@kl2A(8YY;OCV8o1E|w<F
+z&VSCfUA@f9(!^ZUf;uT1NSgP(ja<}%q%9>$ldi3XN}71T4e=2mX$?;nh>w6IxjYZ4
+zOMC<*Nh5hkL82odjr1ekgsz{Gl%9q}r=T>%(+KF0G=-CFf*Rl$u_-9cQi9~NL}4O8
+zY7~h5FUg`%n3Zu-A4f$-Ko(+2O+n%!Ab-pBBhiFHEzXsghQy_yZk~LJLYx8BYL$wF
+z{(pdDU_gTuS2SS287Zzf!w0vXlHvqt@1ZdzDNca)Fd$JkP^ELAy@!^pq&NZEd+2qD
+zmaL>$1)4*9e;j~*xTILcXzm+;X2hge#c1vu5OjjxBE=S4ru%lY6oF3Aq*x)Wb$|1t
+z>vwl||Dnwu?>;9bOV*c{m%o}9H#%xhPEIar_v~yym+h66m6`A{FXE&H(gIx;Gy-j}
+zaHD$$`rV=pH}4LSk{X;<KJwMSbNzT^`x111MjLM4eL+fMSo}}nydS1z{}}W@M;mV5
+zeMvfT(<u#H`K`nUw>I!WB%lp9?|=5988Iob!3~$Uxu~=grbID8w{6mf&v99=*Xv7h
+zPK<2;Kqu&+8L{>rj%EvktXi#h9QPaAGQfal#OQ~MmaLqb9#erqRTG6Z)OJjHp&dFh
+zAPm~!qAMsGQ=&Iw&>9il`MRw^9L7dxm`21*7A8|r&qqm_67U}Y0RR8<2_OxH00006
+dNkl<Z0|4YV(nFGf`J(^;002ovPDHLkV1jCNaVY=*
+
+diff --git a/apps/browser/webpack/smartfill-brand/index.js b/apps/browser/webpack/smartfill-brand/index.js
+index 9df8fca..7678b54 100644
+--- a/apps/browser/webpack/smartfill-brand/index.js
++++ b/apps/browser/webpack/smartfill-brand/index.js
+@@ -3,7 +3,7 @@
+  * `brand.json`. `SMARTFILL_BRANDING=off` builds with upstream's name, artwork, colours and texts.
+  *
+  * - Artwork: Bitwarden's logo, app icon and shield modules are swapped for the brand's
+- *   (`src/autofill/smartfill/brand/`). Toolbar icons come from `images/` (see webpack.base.js).
++ *   (`libs/taviri` and the content badge below). Toolbar icons come from `images/` (see webpack.base.js).
+  * - Colours: Bitwarden's blues become the brand colour in the emitted CSS and in-page scripts
+  *   (`recolor.js`).
+  * - Texts: "Bitwarden" becomes the brand name in every locale and page title, except where it
+@@ -20,21 +20,6 @@ const brandingEnabled = process.env.SMARTFILL_BRANDING !== "off";
+ /** Where the brand's artwork modules live, and which Bitwarden modules they replace. */
+ const BRAND_DIR = path.resolve(__dirname, "../../src/autofill/smartfill/brand");
+ const ARTWORK = [
+-  {
+-    context: /libs[\\/]assets[\\/]src[\\/]svg[\\/]svgs$/,
+-    request: "./bitwarden-logo.icon",
+-    file: "brand-logo.icon.ts",
+-  },
+-  {
+-    context: /libs[\\/]assets[\\/]src[\\/]svg[\\/]svgs$/,
+-    request: "./bitwarden-icon",
+-    file: "brand-icon.ts",
+-  },
+-  {
+-    context: /libs[\\/]assets[\\/]src[\\/]svg[\\/]svgs$/,
+-    request: "./shield",
+-    file: "brand-shield.ts",
+-  },
+   {
+     context: /src[\\/]autofill[\\/]content[\\/]components[\\/]icons$/,
+     request: "./shield",
+@@ -141,18 +126,15 @@ function smartfillPlugins(webpack) {
+     return [];
+   }
+   return [
+-    new webpack.NormalModuleReplacementPlugin(
+-      /^\.\/(bitwarden-logo\.icon|bitwarden-icon|shield)$/,
+-      (resource) => {
+-        const swap = ARTWORK.find(
+-          (entry) =>
+-            entry.request === resource.request && entry.context.test(resource.context || ""),
+-        );
+-        if (swap) {
+-          resource.request = path.join(BRAND_DIR, swap.file);
+-        }
+-      },
+-    ),
++    require("../../../../libs/taviri/artwork")(webpack),
++    new webpack.NormalModuleReplacementPlugin(/^\.\/shield$/, (resource) => {
++      const swap = ARTWORK.find(
++        (entry) => entry.request === resource.request && entry.context.test(resource.context || ""),
++      );
++      if (swap) {
++        resource.request = path.join(BRAND_DIR, swap.file);
++      }
++    }),
+     new SmartfillRecolorPlugin({
+       brandColour: brand.colour,
+       // All stylesheets and UI scripts (colours set from code: avatars, in-page UI, artwork).
+diff --git a/apps/desktop/src/app/layout/desktop-layout.component.html b/apps/desktop/src/app/layout/desktop-layout.component.html
+index 9b93a13..2708141 100644
+--- a/apps/desktop/src/app/layout/desktop-layout.component.html
++++ b/apps/desktop/src/app/layout/desktop-layout.component.html
+@@ -1,6 +1,6 @@
+ <bit-layout class="!tw-h-full" [rounded]="vfo1Foundation() && isMacOs">
+   <app-side-nav slot="side-nav">
+-    <bit-nav-logo [openIcon]="logo" route="." [label]="'passwordManager' | i18n" />
++    <bit-nav-logo [openIcon]="logo" route="." [label]="'bitwarden' | i18n" />
+ 
+     @if (vfo1Foundation()) {
+       <vault-nav-section />
+@@ -26,17 +26,21 @@
+       </bit-nav-section>
+     } @else {
+       <app-vault-filter />
+-      @if (sendEnabled()) {
+-        <app-send-filters-nav />
+-      }
++      <bit-nav-section [label]="'tools' | i18n">
++        @if (sendEnabled()) {
++          <app-send-filters-nav />
++        }
+ 
+-      <bit-nav-item icon="bwi-generate" [text]="'generator' | i18n" (click)="openGenerator()" />
+-      @if (importUpgradeEnabled()) {
+-        <bit-nav-item icon="bwi-import" [text]="'importNoun' | i18n" route="import" />
+-      } @else {
+-        <bit-nav-item icon="bwi-import" [text]="'importNoun' | i18n" (click)="openImport()" />
+-      }
+-      <bit-nav-item icon="bwi-download" [text]="'exportNoun' | i18n" (click)="openExport()" />
++        <bit-nav-item icon="bwi-generate" [text]="'generator' | i18n" (click)="openGenerator()" />
++      </bit-nav-section>
++      <bit-nav-section [label]="'manage' | i18n">
++        @if (importUpgradeEnabled()) {
++          <bit-nav-item icon="bwi-import" [text]="'importNoun' | i18n" route="import" />
++        } @else {
++          <bit-nav-item icon="bwi-import" [text]="'importNoun' | i18n" (click)="openImport()" />
++        }
++        <bit-nav-item icon="bwi-download" [text]="'exportNoun' | i18n" (click)="openExport()" />
++      </bit-nav-section>
+     }
+   </app-side-nav>
+ 
+diff --git a/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.html b/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.html
+index 4d002c3..ade9acb 100644
+--- a/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.html
++++ b/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.html
+@@ -11,23 +11,10 @@
+       [activeSingleOrganizationPolicy]="activeSingleOrganizationPolicy"
+     />
+     <app-type-filter [activeFilter]="activeFilter()" [cipherTypes]="cipherTypes()" />
+-    <app-status-filter [activeFilter]="activeFilter()" />
+-    @if (showCollectionsFilter()) {
+-      <bit-nav-group
+-        [icon]="'bwi-collection-shared' | vfo1Icon"
+-        [text]="'collections' | vfo1I18n: 'sharedFolders'"
+-        [appA11yTitle]="'collections' | vfo1I18n: 'sharedFolders'"
+-        [disableToggleOnClick]="true"
+-      >
+-        @for (collection of collections()?.children ?? []; track collection.node.id) {
+-          <app-collection-filter [activeFilter]="activeFilter()" [collection]="collection" />
+-        }
+-      </bit-nav-group>
+-    }
+     <bit-nav-group
+       icon="bwi-folder"
+-      [text]="'folders' | vfo1I18n: 'myFolders'"
+-      [appA11yTitle]="'folders' | vfo1I18n: 'myFolders'"
++      [text]="'myFolders' | i18n"
++      [appA11yTitle]="'myFolders' | i18n"
+       [disableToggleOnClick]="true"
+     >
+       @for (folder of folders()?.children ?? []; track folder.node.id) {
+@@ -38,5 +25,18 @@
+         />
+       }
+     </bit-nav-group>
++    @if (showCollectionsFilter()) {
++      <bit-nav-group
++        [icon]="'bwi-collection-shared' | vfo1Icon"
++        [text]="'sharedFolders' | i18n"
++        [appA11yTitle]="'sharedFolders' | i18n"
++        [disableToggleOnClick]="true"
++      >
++        @for (collection of collections()?.children ?? []; track collection.node.id) {
++          <app-collection-filter [activeFilter]="activeFilter()" [collection]="collection" />
++        }
++      </bit-nav-group>
++    }
++    <app-status-filter [activeFilter]="activeFilter()" />
+   </bit-nav-group>
+ }
+diff --git a/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.ts b/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.ts
+index 2175757..aa7d7e0 100644
+--- a/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.ts
++++ b/apps/desktop/src/vault/app/vault-v3/vault-filter/vault-filter.component.ts
+@@ -21,7 +21,6 @@ import {
+   VaultFilterServiceAbstraction as VaultFilterService,
+   AddEditFolderDialogComponent,
+   RoutedVaultFilterBridgeService,
+-  Vfo1I18nPipe,
+   Vfo1IconPipe,
+ } from "@bitwarden/vault";
+ 
+@@ -48,7 +47,6 @@ import { TypeFilterComponent } from "./filters/type-filter.component";
+     CollectionFilterComponent,
+     FolderFilterComponent,
+     A11yTitleDirective,
+-    Vfo1I18nPipe,
+     Vfo1IconPipe,
+   ],
+   providers: [
+diff --git a/apps/desktop/src/vault/app/vault-v3/vault.component.html b/apps/desktop/src/vault/app/vault-v3/vault.component.html
+index 33f1875..9aa75a3 100644
+--- a/apps/desktop/src/vault/app/vault-v3/vault.component.html
++++ b/apps/desktop/src/vault/app/vault-v3/vault.component.html
+@@ -7,6 +7,9 @@
+   ></vault-organization-user-notifications>
+   <div [ngClass]="vfo1Foundation() ? 'tw-px-8' : 'tw-pt-6 tw-px-6'">
+     <app-header [title]="title()">
++      @if (!vfo1Foundation() && !performingInitialLoad && !refreshing) {
++        <span slot="title-suffix" class="tv-result-count">{{ ciphers.length }}</span>
++      }
+       @if (showBreadcrumbs()) {
+         <vault-breadcrumbs slot="breadcrumbs" [scope]="vaultScope()" />
+       } @else if (headerTile(); as tile) {
+diff --git a/apps/desktop/taviri/CHANGES.md b/apps/desktop/taviri/CHANGES.md
+index 86fedfa..6ed63d1 100644
+--- a/apps/desktop/taviri/CHANGES.md
++++ b/apps/desktop/taviri/CHANGES.md
+@@ -16,7 +16,10 @@ the TypeScript side behaves exactly like upstream.
+ - **Strings that name the app** ("About/Hide/Quit Bitwarden", tray, "Keep Bitwarden running in
+   the background", ...) say the brand name in every language. The list is
+   `APP_NAME_MESSAGE_KEYS` in `taviri/brand.js`; strings about the Bitwarden service, account,
+-  company or products are unchanged, and so are the logos inside the window.
++  company or products stay unchanged.
++- The branded window uses the Taviri T key, wordmark and shared palette in `libs/taviri/`.
++  The sidebar groups tools and management separately. The vault header shows the result count.
++  The original routes, account controls and filter state stay in charge.
+ - **Icons**: `taviri/make-icons.js` draws the app icon (macOS grid, `.icns`) and the menu bar
+   icon from the brand kit (`brand/` in the Taviri repository: `icon.svg`, `glyph.svg`).
+ - **About window** and **description**: "<name> is based on Bitwarden: an unofficial, modified
+diff --git a/apps/desktop/taviri/brand.js b/apps/desktop/taviri/brand.js
+index f19b702..f0f3ec9 100644
+--- a/apps/desktop/taviri/brand.js
++++ b/apps/desktop/taviri/brand.js
+@@ -21,6 +21,9 @@ const BRAND_FILE = path.join(__dirname, "brand.json");
+ const APP_NAME_MESSAGE_KEYS = [
+   "bitwarden",
+   "bitwardenBeta",
++  "appLogoLabel",
++  "loginPageEmailEntryScreenTitle",
++  "newToBitwarden",
+   "aboutBitwarden",
+   "hideBitwarden",
+   "quitBitwarden",
+diff --git a/apps/desktop/taviri/make-icons.js b/apps/desktop/taviri/make-icons.js
+index 8b0920e..89bb07c 100644
+--- a/apps/desktop/taviri/make-icons.js
++++ b/apps/desktop/taviri/make-icons.js
+@@ -8,7 +8,7 @@
+ //   generated/images/icon-template(@2x).png  menu bar icon (black, macOS tints it)
+ //   generated/images/icon-highlight(@2x).png menu bar icon while its menu is open
+ //
+-// Kit files used: icon.svg (colour app icon) and glyph.svg (one-colour keyhole). Without the
++// Kit files used: icon.svg (colour app icon) and glyph.svg (single-colour T key). Without the
+ // kit, a placeholder is drawn: the first letter of the name, white on #047B62.
+ // Tools: rsvg-convert (Homebrew librsvg) to draw the SVGs, iconutil (macOS) for the .icns.
+ const { execFileSync } = require("child_process");
+@@ -37,7 +37,8 @@ if (!rsvg) {
+ }
+ 
+ function kitFile(name) {
+-  const file = brand.brandKit ? path.join(brand.brandKit, name) : null;
++  const kit = process.env.TAVIRI_BRAND_KIT || brand.brandKit;
++  const file = kit ? path.join(kit, name) : null;
+   return file && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+ }
+ 
+@@ -62,10 +63,9 @@ const kitIcon =
+   <text x="32" y="34" text-anchor="middle" dominant-baseline="central" fill="#fff"
+     font-family="Helvetica Neue, Arial, sans-serif" font-size="40" font-weight="700">${letter}</text>
+ </svg>`;
+-// The kit draws the keyhole in the middle of a 64 x 64 box (x 22-42, y 16-48); the menu bar
+-// icon crops to it so it is as tall as other menu bar icons.
++// Crop to the T key including its side teeth and a two-unit safety margin.
+ const kitGlyph = kitFile("glyph.svg");
+-const GLYPH_CROP = 'viewBox="15 15 34 34"';
++const GLYPH_CROP = 'viewBox="9 9 46 46"';
+ 
+ // macOS app icon grid: an 824 px tile with 100 px margins on a 1024 canvas, with a soft
+ // shadow, so the Dock shows it at the same size as other apps (and macOS does not put it on
+@@ -120,5 +120,5 @@ render(trayIconSvg("#ffffff"), 32, path.join(imagesDir, "icon-highlight@2x.png")
+ 
+ fs.rmSync(work, { recursive: true, force: true });
+ console.log(
+-  `[taviri] icons for "${brand.name}" from ${kitFile("icon.svg") ? brand.brandKit : "the placeholder"} -> ${outDir}`,
++  `[taviri] icons for "${brand.name}" from ${kitFile("icon.svg") ? process.env.TAVIRI_BRAND_KIT || brand.brandKit : "the placeholder"} -> ${outDir}`,
+ );
+diff --git a/apps/desktop/tsconfig.renderer.json b/apps/desktop/tsconfig.renderer.json
+index 85ee1e3..e3c1144 100644
+--- a/apps/desktop/tsconfig.renderer.json
++++ b/apps/desktop/tsconfig.renderer.json
+@@ -3,5 +3,5 @@
+   "angularCompilerOptions": {
+     "strictTemplates": true
+   },
+-  "include": ["src/app/main.ts", "src/global.d.ts"]
++  "include": ["src/app/main.ts", "src/global.d.ts", "../../libs/taviri/artwork.ts"]
+ }
+diff --git a/apps/desktop/webpack.base.js b/apps/desktop/webpack.base.js
+index 13a1252..b363ac2 100644
+--- a/apps/desktop/webpack.base.js
++++ b/apps/desktop/webpack.base.js
+@@ -288,7 +288,9 @@ module.exports.buildConfig = function buildConfig(params) {
+       __dirname: false,
+     },
+     entry: {
+-      "app/main": params.renderer.entry,
++      "app/main": taviriBrand
++        ? [params.renderer.entry, path.resolve(__dirname, "../../libs/taviri/ui.css")]
++        : params.renderer.entry,
+     },
+     output: {
+       filename: "[name].js",
+@@ -412,6 +414,7 @@ module.exports.buildConfig = function buildConfig(params) {
+       plugins: [new TsconfigPathsPlugin({ configFile: params.renderer.tsConfig })],
+     },
+     plugins: [
++      ...(taviriBrand ? [require("../../libs/taviri/artwork")(webpack)] : []),
+       new AngularWebpackPlugin({
+         tsconfig: params.renderer.tsConfig,
+         entryModule: params.renderer.entryModule,
+diff --git a/libs/taviri/artwork.js b/libs/taviri/artwork.js
+new file mode 100644
+index 0000000..a88928b
+--- /dev/null
++++ b/libs/taviri/artwork.js
+@@ -0,0 +1,12 @@
++// Taviri fork. Scope replacements to upstream artwork, never to similarly named modules.
++const path = require("path");
++
++module.exports = (webpack) =>
++  new webpack.NormalModuleReplacementPlugin(
++    /^\.\/(bitwarden-logo(-beta)?\.icon|bitwarden-icon|shield|password-manager|side-nav-logo(-beta)?)$/,
++    (resource) => {
++      if (/libs[\\/]assets[\\/]src[\\/]svg[\\/]svgs$/.test(resource.context || "")) {
++        resource.request = path.resolve(__dirname, "artwork.ts");
++      }
++    },
++  );
+diff --git a/libs/taviri/artwork.ts b/libs/taviri/artwork.ts
+new file mode 100644
+index 0000000..307ea98
+--- /dev/null
++++ b/libs/taviri/artwork.ts
+@@ -0,0 +1,13 @@
++// Taviri fork. Each name is the public export of the upstream artwork module it replaces.
++// Keep the tag import direct to avoid a cycle through the SVG barrel.
++// eslint-disable-next-line no-restricted-imports
++import { svg } from "../assets/src/svg/svg";
++
++export const BitwardenLogo = svg`<svg viewBox="0 5 164 50" xmlns="http://www.w3.org/2000/svg"><title>Taviri</title><g transform="translate(0 6) scale(0.75)"><path fill="#2BCFB1" fill-rule="evenodd" clip-rule="evenodd" d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0Z"/><path class="tv-key" fill="#032A23" fill-rule="evenodd" clip-rule="evenodd" d="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></g><path class="tw-fill-text-main" transform="translate(61.20 43.20) scale(0.01772)" d="M79.1 -1250.9V-1490H1280.7V-1250.9H823.6V0H537.3V-1250.9ZM1805.1 22.4Q1698.7 22.4 1614 -15.6Q1529.3 -53.6 1480.5 -128.3Q1431.8 -203.1 1431.8 -313.5Q1431.8 -407.7 1466.6 -470Q1501.5 -532.2 1561.6 -569.8Q1621.7 -607.5 1697.6 -627Q1773.5 -646.4 1855.5 -654.6Q1952.8 -664.9 2012.9 -673.3Q2073 -681.6 2101.3 -699.8Q2129.5 -717.9 2129.5 -754.8V-759.9Q2129.5 -811.5 2108.2 -847.2Q2086.9 -882.9 2045.7 -901.9Q2004.5 -920.9 1944.1 -920.9Q1883 -920.9 1837.7 -902.2Q1792.4 -883.5 1763.6 -853Q1734.9 -822.5 1721.8 -785.7L1463.8 -833.3Q1494.6 -931.7 1562.7 -997.9Q1630.8 -1064.2 1728.4 -1098.1Q1826.1 -1132 1944 -1132Q2028.4 -1132 2111.1 -1112Q2193.9 -1092 2261.3 -1047.5Q2328.7 -1003 2369 -929.9Q2409.4 -856.8 2409.4 -750V0H2142.8V-154.7H2132.6Q2106.9 -104.9 2062.4 -64.8Q2018 -24.6 1954.1 -1.1Q1890.2 22.4 1805.1 22.4ZM1880.7 -179.3Q1956.4 -179.3 2012.6 -209.3Q2068.7 -239.3 2100 -289.7Q2131.3 -340 2131.3 -400.4V-527.1Q2118.1 -517.2 2089.6 -508.7Q2061.1 -500.3 2025.8 -493.6Q1990.4 -487 1956.3 -482.1Q1922.1 -477.3 1897 -473.9Q1840.1 -466.3 1795.8 -448.2Q1751.4 -430 1726.4 -398.8Q1701.4 -367.6 1701.4 -319.3Q1701.4 -273.5 1724.7 -242.4Q1747.9 -211.2 1788.2 -195.3Q1828.5 -179.3 1880.7 -179.3ZM2991.2 0 2577.3 -1118H2875.5L3071.7 -523.8Q3107 -416.3 3132.6 -306.6Q3158.2 -196.9 3185.4 -82H3120.7Q3147.5 -196.9 3172.9 -306.4Q3198.2 -415.9 3232.5 -523.8L3426.9 -1118H3722.4L3307.6 0ZM3890.3 0V-1118H4170.2V0ZM4030.4 -1270Q3965.4 -1270 3919 -1313.5Q3872.5 -1357.1 3872.5 -1418.1Q3872.5 -1480.3 3919 -1523.4Q3965.4 -1566.4 4030.4 -1566.4Q4095.8 -1566.4 4142.3 -1523.4Q4188.8 -1480.4 4188.8 -1418.1Q4188.8 -1357.1 4142.3 -1313.5Q4095.8 -1270 4030.4 -1270ZM4435.8 0V-1118H4707V-927.1H4719Q4749.6 -1027.4 4823.2 -1080.3Q4896.9 -1133.1 4991.9 -1133.1Q5014.6 -1133.1 5041.5 -1130.8Q5068.3 -1128.4 5087.9 -1124.3V-870.8Q5070 -876.9 5032.8 -881.1Q4995.6 -885.3 4961.9 -885.3Q4891.3 -885.3 4835.3 -855Q4779.2 -824.6 4747.5 -771.1Q4715.7 -717.5 4715.7 -646.9V0ZM5259.5 0V-1118H5539.4V0ZM5399.5 -1270Q5334.6 -1270 5288.1 -1313.5Q5241.7 -1357.1 5241.7 -1418.1Q5241.7 -1480.3 5288.1 -1523.4Q5334.6 -1566.4 5399.5 -1566.4Q5464.9 -1566.4 5511.4 -1523.4Q5557.9 -1480.4 5557.9 -1418.1Q5557.9 -1357.1 5511.4 -1313.5Q5464.9 -1270 5399.5 -1270Z"/></svg>`;
++export const BitwardenLogoBeta = BitwardenLogo;
++export const SideNavLogo = BitwardenLogo;
++export const SideNavLogoBeta = BitwardenLogo;
++export default BitwardenLogo;
++
++export const BitwardenIcon = svg`<svg width="20" height="20" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path fill="#2BCFB1" fill-rule="evenodd" clip-rule="evenodd" d="M16 0H48C58 0 64 6 64 16V48C64 58 58 64 48 64H16C6 64 0 58 0 48V16C0 6 6 0 16 0Z"/><path class="tv-key" fill="#032A23" fill-rule="evenodd" clip-rule="evenodd" d="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></svg>`;
++export const BitwardenShield = BitwardenIcon;
+diff --git a/libs/taviri/ui.css b/libs/taviri/ui.css
+new file mode 100644
+index 0000000..139bb6e
+--- /dev/null
++++ b/libs/taviri/ui.css
+@@ -0,0 +1,367 @@
++/* Taviri. Both generations of the vault use these roles. Status colours are kept separate. */
++:root:root,
++.theme_light.theme_light,
++.theme_dark.theme_dark {
++  --color-brand-050: #ebfaf6;
++  --color-brand-100: #d3f6eb;
++  --color-brand-200: #a7eedc;
++  --color-brand-300: #74e6cc;
++  --color-brand-400: #48d8b8;
++  --color-brand-500: #24b99c;
++  --color-brand-600: #00816c;
++  --color-brand-700: #006957;
++  --color-brand-700-rgb: 0, 105, 87;
++  --color-brand-800: #075646;
++  --color-brand-900: #094037;
++  --color-brand-950: #082f2a;
++  --color-brand-950-rgb: 8, 47, 42;
++  --color-gray-050: #f5f8f7;
++  --color-gray-100: #eef3f1;
++  --color-gray-200: #dde6e3;
++  --color-gray-300: #c4d2ce;
++  --color-gray-400: #9eafab;
++  --color-gray-500: #617671;
++  --color-gray-600: #445a56;
++  --color-gray-700: #304642;
++  --color-gray-800: #203532;
++  --color-gray-900: #162a28;
++  --color-gray-950: #0e201f;
++  --color-nav-bg-primary: #092e2a;
++  --color-nav-bg-primary-strong: #184d43;
++  --color-nav-bg-primary-hover: #123f38;
++  --color-nav-bg-primary-hover-strong: #225d50;
++  --color-nav-bg-brand: #092e2a;
++  --color-nav-bg-brand-soft: #184d43;
++  --color-nav-bg-brand-hover: #123f38;
++  --color-nav-fg-body: #f1fcf8;
++  --color-nav-fg-heading: #a2c9c0;
++  --color-nav-border-primary: #2a534c;
++  --color-nav-border-focus: #79f2d5;
++  --color-marketing-logo: 0 105 87;
++  --color-bw-blue: 0 105 87;
++  --color-illustration-outline: 3 42 35;
++  --color-illustration-bg-primary: 211 246 235;
++  --color-illustration-bg-secondary: 116 230 204;
++  --color-illustration-logo: 0 105 87;
++  --tv-mint: #2bcfb1;
++  --tv-nav: #092e2a;
++  --tv-line: #dbe5e1;
++  --tv-accent: #006957;
++  --tv-ink: #122e2a;
++  --tv-muted: #526761;
++  --tv-subtle: #f4f8f6;
++  --tv-selected: #d5f7ed;
++  --tv-surface: #fff;
++  --color-background: 255 255 255;
++  --color-background-alt: 244 248 246;
++  --color-primary-100: 211 246 235;
++  --color-primary-300: 68 180 157;
++  --color-primary-600: 0 105 87;
++  --color-primary-700: 7 86 70;
++  --color-text-main: 18 46 42;
++  --color-text-muted: 82 103 97;
++  --color-hover-default: rgba(0, 105, 87, 0.07);
++}
++.theme_dark.theme_dark {
++  --tv-line: #304642;
++  --tv-accent: #64e1c4;
++  --tv-ink: #eefbf6;
++  --tv-muted: #aec4bf;
++  --tv-subtle: #203532;
++  --tv-selected: #104a40;
++  --tv-surface: #122523;
++  --color-background: 18 37 35;
++  --color-background-alt: 13 29 27;
++  --color-primary-100: 8 47 42;
++  --color-primary-300: 12 86 73;
++  --color-primary-600: 100 225 196;
++  --color-primary-700: 167 238 220;
++  --color-text-main: 238 251 246;
++  --color-text-muted: 174 196 191;
++  --color-hover-default: rgba(100, 225, 196, 0.08);
++  --color-marketing-logo: 100 225 196;
++  --color-illustration-outline: 127 228 205;
++}
++/* Resolve roles locally too. Some hosts put the theme on body instead of the root. */
++bit-side-nav,
++bit-side-nav nav,
++bit-side-nav [data-nav-version],
++popup-header [data-testid="app-bar"] {
++  --color-nav-bg-brand: var(--tv-nav);
++  --color-nav-bg-brand-hover: #123f38;
++  --color-nav-bg-brand-soft: #184d43;
++  --color-nav-fg-body: #f1fcf8;
++  --color-nav-fg-heading: #a2c9c0;
++  --color-nav-border: #2a534c;
++  --color-nav-border-focus: #79f2d5;
++}
++bit-nav-logo a {
++  display: flex;
++  align-items: center;
++}
++bit-nav-logo a bit-svg svg {
++  max-width: 134px;
++  max-height: 40px;
++}
++bit-nav-logo a[class*="h-[73px]"] bit-svg svg {
++  top: 16px;
++}
++bit-nav-section > [role="group"] {
++  margin-top: 16px;
++}
++bit-nav-section > [role="group"] > :first-child {
++  letter-spacing: 0.095em;
++  margin-bottom: 5px;
++}
++bit-side-nav [data-testid="nav-item-container"] {
++  border-radius: 10px;
++}
++bit-side-nav [data-testid="nav-item-container"]:has([aria-current="page"]),
++bit-side-nav bit-nav-item[aria-pressed="true"] [data-testid="nav-item-container"] {
++  background: #184d43;
++  box-shadow: inset 3px 0 var(--tv-mint);
++}
++bit-side-nav [dir="rtl"] [data-testid="nav-item-container"]:has([aria-current="page"]) {
++  box-shadow: inset -3px 0 var(--tv-mint);
++}
++bit-side-nav bit-nav-item[aria-pressed="true"] bit-icon,
++bit-side-nav [aria-current="page"] bit-icon {
++  color: #7ff2d7;
++}
++bit-side-nav bit-nav-logo svg .tw-fill-text-main,
++bit-side-nav bit-nav-logo svg > path:not(.tv-key) {
++  fill: #f4fffb;
++}
++bit-side-nav bit-nav-logo svg g path:first-child {
++  fill: #2bcfb1;
++}
++bit-side-nav bit-nav-logo svg .tv-key {
++  fill: #032a23;
++}
++bit-header h1,
++popup-header h1,
++.vault h1 {
++  letter-spacing: -0.03em;
++  font-weight: 680;
++}
++bit-search form[role="search"] {
++  color: var(--tv-muted);
++  border-radius: 13px;
++  background-color: var(--tv-subtle);
++  border-color: var(--tv-line);
++}
++bit-search form[role="search"]:focus-within {
++  outline: 2px solid var(--tv-accent);
++  outline-offset: -1px;
++  box-shadow: none;
++  background-color: var(--tv-surface);
++}
++bit-search form[role="search"] bit-icon {
++  color: var(--tv-accent);
++}
++bit-search input::placeholder {
++  color: var(--tv-muted);
++}
++bit-chip-filter button,
++bit-chip-filter [role="combobox"] {
++  border-radius: 10px;
++}
++bit-chip-filter button[aria-expanded="true"],
++app-vault-header button[aria-expanded="true"] {
++  background: var(--tv-selected);
++  color: var(--tv-accent);
++}
++.vault bit-search form,
++app-vault-list-table bit-search form {
++  min-height: 44px;
++}
++.vault bit-table table,
++app-vault-list-table table {
++  border-color: var(--tv-line);
++}
++.vault bit-table thead th,
++app-vault-list-table thead th {
++  color: var(--tv-muted);
++  font-size: 13px;
++  background: var(--tv-subtle);
++  border-color: var(--tv-line);
++}
++.vault bit-table th:first-child {
++  border-start-start-radius: 12px;
++}
++.vault bit-table th:last-child {
++  border-start-end-radius: 12px;
++}
++.vault bit-table td {
++  border-color: var(--tv-line);
++}
++.vault bit-table tbody tr:hover td {
++  background: var(--tv-subtle);
++}
++.vault bit-table tbody tr:has(input:checked) td {
++  background: var(--tv-selected);
++}
++.vault bit-table td button[bitlink],
++.vault bit-table td a[bitlink] {
++  color: var(--tv-accent);
++  font-weight: 620;
++}
++/* Vault workspace. The item height belongs to the virtual scroller. */
++bit-side-nav #bit-side-nav--scroll {
++  scrollbar-width: thin;
++  scrollbar-color: #37645a transparent;
++}
++bit-side-nav [data-nav-version="default"] bit-nav-logo > div {
++  padding-bottom: 4px;
++}
++bit-side-nav [data-nav-version="default"] bit-nav-logo a[class*="h-[73px]"] {
++  height: 62px;
++}
++bit-side-nav [data-nav-version="default"] bit-nav-section > [role="group"] > :first-child {
++  padding-inline-start: 22px;
++}
++bit-side-nav
++  app-type-filter
++  bit-nav-group[aria-pressed="true"]
++  > bit-nav-item
++  [data-testid="nav-item-container"] {
++  border-inline-start: 3px solid var(--tv-mint);
++}
++bit-side-nav
++  app-organization-filter
++  bit-nav-group
++  > bit-nav-item
++  [data-testid="nav-item-container"] {
++  --color-nav-bg-primary-strong: #103c36;
++}
++bit-side-nav
++  app-organization-filter
++  [aria-pressed="true"]
++  > bit-nav-item
++  [data-testid="nav-item-interactive"] {
++  color: #a4f6df !important;
++}
++app-vault-v3 bit-header > header {
++  padding-bottom: 12px;
++}
++app-vault-v3 .tv-result-count {
++  display: inline-flex;
++  vertical-align: middle;
++  color: var(--tv-accent);
++  background: var(--tv-selected);
++  border-radius: 9px;
++  padding: 3px 9px;
++  margin-inline-start: 8px;
++  font-size: 13px;
++  font-weight: 600;
++  line-height: 1.4;
++  letter-spacing: 0;
++  font-variant-numeric: tabular-nums;
++}
++.vault bit-table td app-vault-icon {
++  margin-inline-end: 6px;
++  flex-shrink: 0;
++}
++.vault bit-table td app-vault-icon img.tw-size-6 {
++  width: 30px;
++  height: 30px;
++  border-radius: 9px;
++}
++.vault cdk-virtual-scroll-viewport {
++  scrollbar-width: thin;
++  scrollbar-color: var(--tv-line) transparent;
++}
++bit-bottom-navigation footer {
++  background: var(--tv-surface);
++  border-color: var(--tv-line);
++}
++bit-bottom-navigation nav ul {
++  gap: 3px;
++  padding: 6px 8px;
++}
++bit-bottom-navigation nav li {
++  min-width: 0;
++}
++bit-bottom-navigation nav button {
++  border-radius: 12px;
++  padding-inline: 3px;
++}
++bit-bottom-navigation nav button[aria-current="page"] {
++  color: var(--tv-accent);
++  background: var(--tv-selected);
++  font-weight: 650;
++}
++bit-bottom-navigation nav button[aria-current="page"] svg path {
++  fill: currentColor;
++}
++bit-bottom-navigation nav button:focus-visible {
++  outline: 2px solid var(--tv-accent);
++  outline-offset: -2px;
++}
++app-vault-header > div {
++  gap: 8px;
++}
++app-vault-header > div > :first-child {
++  min-width: 0;
++}
++app-vault-header button[aria-expanded] {
++  border-radius: 11px;
++}
++app-vault-header [role="toolbar"] form {
++  gap: 6px;
++}
++app-vault-header [data-testid="filter-badge"] {
++  background: var(--tv-accent);
++  color: var(--tv-surface);
++  border-color: var(--tv-surface);
++}
++popup-header .tv-count {
++  font-size: 12px;
++  color: var(--tv-muted);
++}
++popup-header .tv-count:not(:empty) {
++  padding: 3px 8px;
++  background: var(--tv-subtle);
++  border-radius: 9px;
++}
++popup-header [data-testid="app-bar"] bit-svg svg {
++  max-width: 100px;
++}
++popup-header [data-testid="app-bar"] bit-svg svg g path {
++  fill: var(--tv-mint);
++}
++popup-header [data-testid="app-bar"] bit-svg svg .tv-key {
++  fill: #032a23;
++}
++@media (forced-colors: active) {
++  bit-side-nav [aria-current="page"],
++  bit-bottom-navigation nav button[aria-current="page"] {
++    outline: 2px solid Highlight;
++  }
++  bit-search form[role="search"] {
++    border: 1px solid CanvasText;
++  }
++}
++
++/* The older extension header has no app bar. Don't duplicate the newer header's logo. */
++popup-header.tv-vault-title:not(:has([data-testid="app-bar"])) h1::before {
++  content: "";
++  display: inline-block;
++  vertical-align: -0.2em;
++  width: 1.15em;
++  height: 1.15em;
++  margin-inline-end: 0.4em;
++  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlRhdmlyaTwvdGl0bGU+PHBhdGggZmlsbD0iIzJCQ0ZCMSIgZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xNiAwSDQ4QzU4IDAgNjQgNiA2NCAxNlY0OEM2NCA1OCA1OCA2NCA0OCA2NEgxNkM2IDY0IDAgNTggMCA0OFYxNkMwIDYgNiAwIDE2IDBaIi8+PHBhdGggZmlsbD0iIzAzMkEyMyIgZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMSAxMkg0M0ExMCAxMCAwIDAgMSA0MyAzMkgzN1YzNkg0MVE0MyAzNiA0MyAzOFY0MVE0MyA0MyA0MSA0M0gzN1Y0Nkg0MFE0MiA0NiA0MiA0OFY1MVE0MiA1MyA0MCA1M0gzMUwyNiA0OFYzMkgyMUExMCAxMCAwIDAgMSAyMSAxMlpNMjEgMTlBMyAzIDAgMCAwIDIxIDI1SDQzQTMgMyAwIDAgMCA0MyAxOVoiLz48L3N2Zz4K")
++    center / contain no-repeat;
++}
++app-vault-header button.tv-filter-active {
++  background: var(--tv-selected);
++  color: var(--tv-accent);
++}
++app-vault-list-items-container bit-section-header h2 {
++  font-weight: 650;
++  color: var(--tv-ink);
++}
++app-vault-list-items-container bit-section-header [slot="end"] {
++  color: var(--tv-muted);
++}

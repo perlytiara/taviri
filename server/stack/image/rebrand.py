@@ -22,7 +22,7 @@ from pathlib import Path
 FAILS = []
 NOTES = []
 
-INK = "#17202A"        # wordmark colour on light backgrounds
+INK = "#032A23"        # wordmark colour on light backgrounds
 UPSTREAM = re.compile(r"Vaultwarden|Bitwarden")
 
 
@@ -355,8 +355,9 @@ def write_kit(kit, brand_dir, env, art, work):
         "tagline": env.get("BRAND_TAGLINE", ""),
         "colour": colour,
         "ink": INK,
+        "signal": "#2BCFB1",
         "wordmark_font": "Inter, weight 650, converted to outlines",
-        "status": "placeholder artwork until the owner approves or replaces it",
+        "status": "Taviri T key, mint tile and ink glyph",
         "source": "server/stack/image (brand.env, icon.svg, mark.svg, glyph.svg)",
     }, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
 
@@ -468,10 +469,11 @@ def patch_main_js(web, art, name, about_url, env):
     note(f"main.js -> {new_name}")
 
 
-def patch_pages(web, name):
+def patch_pages(web, name, colour):
     safe = html.escape(name)
     index = web / "index.html"
     page = index.read_text(encoding="utf8")
+    page = re.sub(r'(<meta name="theme-color" content=")#[0-9a-fA-F]{6}', lambda m: m[1] + colour, page)
     page = sub(page, "Vaultwarden Web", safe, "index.html title", 1)
     page = sub(page, "Vaultwarden", safe, "index.html logo alt", 0)
     index.write_text(page, encoding="utf8")
@@ -479,7 +481,10 @@ def patch_pages(web, name):
     for path in sorted(web.glob("*.json")):
         text = path.read_text(encoding="utf8")
         if '"Vaultwarden Web"' in text:
-            path.write_text(text.replace('"Vaultwarden Web"', json.dumps(name)), encoding="utf8")
+            manifest = json.loads(text)
+            manifest["name"] = name
+            manifest["theme_color"] = colour
+            path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
             note(f"manifest {path.name}: renamed")
 
     titles = 0
@@ -642,7 +647,7 @@ def main():
 
     art = Art(name, read_mark(brand_dir / "mark.svg"))
     make_images(web, brand_dir, env, art, work)
-    patch_pages(web, name)
+    patch_pages(web, name, env.get("BRAND_COLOR", "#006957"))
     env.setdefault("AUTHENTICATOR_APP", "Ente Auth")
     env.setdefault("AUTHENTICATOR_URL", "https://ente.io/auth/")
     patch_main_js(web, art, name, "about.html", env)

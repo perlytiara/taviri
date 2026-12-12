@@ -1,9 +1,10 @@
 {
   "name": "Taviri",
   "tagline": "Private password vault",
-  "colour": "#047B62",
-  "ink": "#17202A",
+  "colour": "#006957",
+  "ink": "#032A23",
+  "signal": "#2BCFB1",
   "wordmark_font": "Inter, weight 650, converted to outlines",
-  "status": "placeholder artwork until the owner approves or replaces it",
+  "status": "Taviri T key, mint tile and ink glyph",
   "source": "server/stack/image (brand.env, icon.svg, mark.svg, glyph.svg)"
 }

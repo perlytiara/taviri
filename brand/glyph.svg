@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- The keyhole alone, one colour, for places that draw their own background (phone icons, status bars). -->
-  <path d="M27.8 35.08A10 10 0 1 1 36.2 35.08L40 48H24Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Taviri</title><path fill-rule="evenodd" clip-rule="evenodd" d="M21 12H43A10 10 0 0 1 43 32H37V36H41Q43 36 43 38V41Q43 43 41 43H37V46H40Q42 46 42 48V51Q42 53 40 53H31L26 48V32H21A10 10 0 0 1 21 12ZM21 19A3 3 0 0 0 21 25H43A3 3 0 0 0 43 19Z"/></svg>

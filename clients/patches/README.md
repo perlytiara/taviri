@@ -16,4 +16,5 @@ Apply in order with `git am` on top of upstream commit `a540dcdb74db44fd90d20d72
 | [0009](0009-Taviri-item-icons-in-Taviri-red.patch) | Taviri: item icons in Taviri red | 1 |
 | [0010](0010-Taviri-desktop-own-name-icon-ids-and-data-next-to-Bi.patch) | Taviri desktop: own name, icon, ids and data, next to Bitwarden | 17 |
 | [0011](0011-Taviri-desktop-test-runs-leave-the-login-item-alone.patch) | Taviri desktop: test runs leave the login item alone | 1 |
-| [0012](0012-native-password-provider.patch) | Add an interactive macOS password provider and signed relay | 17 |
+| [0012](0012-Taviri-key-and-vault-navigation.patch) | Taviri T key, grouped navigation and shared desktop and extension styles | 37 |
+| [0013](0013-native-password-provider.patch) | Add an interactive macOS password provider and signed relay | 17 |

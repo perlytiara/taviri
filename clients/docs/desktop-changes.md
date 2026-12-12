@@ -18,7 +18,10 @@ the TypeScript side behaves exactly like upstream.
 - **Strings that name the app** ("About/Hide/Quit Bitwarden", tray, "Keep Bitwarden running in
   the background", ...) say the brand name in every language. The list is
   `APP_NAME_MESSAGE_KEYS` in `taviri/brand.js`; strings about the Bitwarden service, account,
-  company or products are unchanged, and so are the logos inside the window.
+  company or products stay unchanged.
+- The branded window uses the Taviri T key, wordmark and shared palette in `libs/taviri/`.
+  The sidebar groups tools and management separately. The vault header shows the result count.
+  The original routes, account controls and filter state stay in charge.
 - **Icons**: `taviri/make-icons.js` draws the app icon (macOS grid, `.icns`) and the menu bar
   icon from the brand kit (`brand/` in the Taviri repository: `icon.svg`, `glyph.svg`).
 - **About window** and **description**: "<name> is based on Bitwarden: an unofficial, modified
